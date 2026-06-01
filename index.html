@@ -3,416 +3,628 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Procedural Shadid • 3D Character</title>
+    <title>Shadid • 3D Avatar</title>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap');
         
         body {
             margin: 0;
+            padding: 0;
+            background: radial-gradient(circle at center, #1a1a2e, #0f0f1e);
+            color: white;
+            font-family: 'Inter', system_ui, sans-serif;
             overflow: hidden;
-            background: linear-gradient(180deg, #1a2a1f, #0f1a14);
-            font-family: 'Inter', system-ui, sans-serif;
             height: 100vh;
             display: flex;
             align-items: center;
             justify-content: center;
+        }
+        
+        .container {
             position: relative;
+            width: 100vw;
+            height: 100vh;
+            max-width: 1200px;
+            max-height: 800px;
+            border-radius: 24px;
+            overflow: hidden;
+            box-shadow: 0 0 80px rgba(0, 0, 0, 0.6);
         }
         
         canvas {
-            border-radius: 16px;
-            box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5);
+            display: block;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(180deg, #e8e0d8 0%, #c8b8a8 100%);
         }
         
-        .ui-overlay {
+        .header {
             position: absolute;
-            bottom: 30px;
+            top: 24px;
             left: 50%;
             transform: translateX(-50%);
-            background: rgba(255,255,255,0.08);
+            background: rgba(255,255,255,0.1);
             backdrop-filter: blur(20px);
-            border: 1px solid rgba(255,255,255,0.15);
+            padding: 12px 32px;
             border-radius: 9999px;
-            padding: 12px 20px;
+            border: 1px solid rgba(255,255,255,0.2);
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 22px;
+            font-weight: 600;
+            letter-spacing: -0.5px;
+            z-index: 100;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+        }
+        
+        .controls {
+            position: absolute;
+            bottom: 32px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(15,15,30,0.85);
+            backdrop-filter: blur(20px);
+            padding: 12px 24px;
+            border-radius: 9999px;
             display: flex;
             gap: 12px;
-            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.3);
+            border: 1px solid rgba(255,255,255,0.15);
+            z-index: 100;
         }
         
         button {
-            padding: 12px 28px;
-            background: rgba(255,255,255,0.1);
-            border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(255,255,255,0.15);
             color: white;
+            border: none;
+            padding: 10px 20px;
             border-radius: 9999px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             font-size: 14px;
-            letter-spacing: 0.5px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
         }
         
         button:hover {
-            background: rgba(255,255,255,0.2);
+            background: rgba(255,255,255,0.3);
             transform: translateY(-2px);
         }
         
         button.active {
-            background: #6B8E23;
-            border-color: #8FBC8F;
-            box-shadow: 0 0 0 3px rgba(139, 166, 75, 0.3);
+            background: #4A5F3A;
+            box-shadow: 0 0 0 3px rgba(74,95,58,0.3);
         }
         
-        .title {
+        .info {
             position: absolute;
-            top: 30px;
-            left: 50%;
-            transform: translateX(-50%);
-            color: white;
-            font-size: 22px;
-            font-weight: 600;
-            letter-spacing: 1px;
-            text-shadow: 0 2px 10px rgba(0,0,0,0.5);
+            bottom: 100px;
+            left: 32px;
+            background: rgba(0,0,0,0.4);
+            padding: 8px 16px;
+            border-radius: 12px;
+            font-size: 13px;
+            opacity: 0.8;
         }
     </style>
 </head>
 <body>
-    <canvas id="canvas" width="900" height="700"></canvas>
-    <div class="title">SHADID • BANGLADESHI PROCEDURAL MODEL</div>
-    
-    <div class="ui-overlay">
-        <button onclick="setAnimation(0)" class="active" id="btn0">Idle</button>
-        <button onclick="setAnimation(1)" id="btn1">Running</button>
-        <button onclick="setAnimation(2)" id="btn2">Saying Hi</button>
-        <button onclick="setAnimation(3)" id="btn3">Love Sign</button>
+    <div class="container">
+        <canvas id="canvas" width="1200" height="800"></canvas>
+        
+        <!-- Header -->
+        <div class="header">Shadid • 3D Avatar</div>
+        
+        <!-- Controls -->
+        <div class="controls">
+            <button id="idleBtn" class="active">Idle</button>
+            <button id="waveBtn">Wave</button>
+            <button id="runBtn">Run</button>
+            <button id="loveBtn">❤️</button>
+            <button id="resetBtn">Reset View</button>
+        </div>
+        
+        <div class="info">
+            DRAG to rotate • SCROLL to zoom
+        </div>
     </div>
 
     <script>
         const canvas = document.getElementById('canvas');
         const ctx = canvas.getContext('2d');
         
-        let width = 900;
-        let height = 700;
-        let rotationY = 0;
-        let isDragging = false;
-        let lastMouseX = 0;
-        let currentAnim = 0;
-        let time = 0;
+        let width = 1200;
+        let height = 800;
+        let centerX = width / 2;
+        let centerY = height / 2 - 40;
         
         // Camera
-        let focalLength = 800;
-        let cameraDistance = 5.5;
+        let rotationY = 0;
+        let rotationX = 15;
+        let zoom = 1.0;
         
-        // Colors
-        const COLORS = {
-            skin: '#D2A679',
-            skinShadow: '#A67C52',
-            hair: '#111111',
-            shirt: '#556B2F',
-            shirtDark: '#3F4F22',
-            pants: '#3E2723',
-            boots: '#4A3B32',
-            belt: '#5C4033',
-            buckle: '#C0C0C0',
-            backpack: '#4B5320',
-            glassFrame: '#111111'
+        // Animation state
+        let currentAnim = 'idle';
+        let time = 0;
+        let isDragging = false;
+        let prevMouseX = 0;
+        
+        // 3D Point class
+        class Point3D {
+            constructor(x, y, z) {
+                this.x = x;
+                this.y = y;
+                this.z = z;
+            }
+        }
+        
+        // Simple mesh
+        let model = {
+            // Head parameters
+            headRadius: 28,
+            neckY: -85,
+            
+            // Body
+            torsoHeight: 95,
+            torsoWidth: 48,
+            
+            // Arms
+            armLength: 75,
+            armThickness: 18,
+            
+            // Legs
+            legLength: 110,
+            legThickness: 22,
+            
+            // Colors
+            skinColor: '#D2B48C',
+            shirtColor: '#4A5F3A',
+            pantsColor: '#3F2A1E',
+            bootColor: '#2C1F12',
+            hairColor: '#0F0F0F',
+            beltColor: '#5C4033'
         };
         
-        // Animation states
-        const ANIMATIONS = ['idle', 'running', 'wave', 'heart'];
-        
-        // Mesh structure: { vertices: [[x,y,z], ...], faces: [[i1,i2,i3,color], ...], name }
-        let meshes = [];
-        
-        function createCylinder(radius, height, segments, yOffset, color) {
-            let verts = [];
-            let faces = [];
+        function project(point) {
+            // Rotate Y
+            let x = point.x;
+            let z = point.z;
+            let rx = x * Math.cos(rotationY) - z * Math.sin(rotationY);
+            let rz = x * Math.sin(rotationY) + z * Math.cos(rotationY);
             
-            // Top and bottom circles
-            for (let i = 0; i < segments; i++) {
-                const angle = (i / segments) * Math.PI * 2;
-                const x = Math.cos(angle) * radius;
-                const z = Math.sin(angle) * radius;
-                
-                verts.push([x, yOffset + height/2, z]); // top
-                verts.push([x, yOffset - height/2, z]); // bottom
-            }
+            // Rotate X
+            let y = point.y;
+            let ry = y * Math.cos(rotationX * Math.PI / 180) - rz * Math.sin(rotationX * Math.PI / 180);
+            let finalZ = y * Math.sin(rotationX * Math.PI / 180) + rz * Math.cos(rotationX * Math.PI / 180);
             
-            // Side faces
-            for (let i = 0; i < segments; i++) {
-                const i1 = i * 2;
-                const i2 = (i * 2 + 2) % (segments * 2);
-                const i3 = i2 + 1;
-                const i4 = i1 + 1;
-                
-                faces.push([i1, i2, i3, color]);
-                faces.push([i1, i3, i4, color]);
-            }
+            // Perspective projection
+            const perspective = 800;
+            const scale = perspective / (perspective + finalZ * 1.8);
             
-            // Caps
-            for (let i = 0; i < segments; i++) {
-                const next = (i + 1) % segments;
-                faces.push([i*2, next*2, segments*2, color]); // top cap (center at end)
-                faces.push([i*2+1, next*2+1, segments*2+1, color]); // bottom cap
-            }
-            
-            // Add center points for caps
-            verts.push([0, yOffset + height/2, 0]);
-            verts.push([0, yOffset - height/2, 0]);
-            
-            return { vertices: verts, faces: faces };
-        }
-        
-        function initModel() {
-            meshes = [];
-            
-            // HEAD
-            const headRadius = 0.85;
-            const headY = 2.8;
-            let headVerts = [];
-            let headFaces = [];
-            
-            // Approximate sphere with latitude/longitude
-            const latSegments = 12;
-            const lonSegments = 16;
-            
-            for (let lat = 0; lat <= latSegments; lat++) {
-                const phi = (lat / latSegments) * Math.PI;
-                for (let lon = 0; lon < lonSegments; lon++) {
-                    const theta = (lon / lonSegments) * Math.PI * 2;
-                    const x = headRadius * Math.sin(phi) * Math.cos(theta);
-                    const y = headY + headRadius * Math.cos(phi);
-                    const z = headRadius * Math.sin(phi) * Math.sin(theta);
-                    headVerts.push([x, y, z]);
-                }
-            }
-            
-            // Generate faces
-            for (let lat = 0; lat < latSegments; lat++) {
-                for (let lon = 0; lon < lonSegments; lon++) {
-                    const i1 = lat * lonSegments + lon;
-                    const i2 = i1 + 1;
-                    const i3 = (lat + 1) * lonSegments + lon;
-                    const i4 = i3 + 1;
-                    
-                    headFaces.push([i1 % headVerts.length, i2 % headVerts.length, i4 % headVerts.length, COLORS.skin]);
-                    headFaces.push([i1 % headVerts.length, i4 % headVerts.length, i3 % headVerts.length, COLORS.skin]);
-                }
-            }
-            
-            meshes.push({ vertices: headVerts, faces: headFaces, name: 'head' });
-            
-            // HAIR
-            const hairVerts = [];
-            const hairFaces = [];
-            const hairHeight = 0.9;
-            for (let i = 0; i < 12; i++) {
-                const a = i / 12 * Math.PI * 2;
-                const r = headRadius * 1.15 + Math.random() * 0.1;
-                hairVerts.push([r * Math.cos(a), headY + 0.6 + hairHeight * Math.sin(a*3), r * Math.sin(a)]);
-            }
-            // Simplified hair cap
-            meshes.push({ 
-                vertices: hairVerts, 
-                faces: [[0,1,2,COLORS.hair],[0,2,3,COLORS.hair],[0,3,4,COLORS.hair],[0,4,5,COLORS.hair]], 
-                name: 'hair' 
-            });
-            
-            // TORSO
-            const torso = createCylinder(0.75, 1.8, 14, 1.4, COLORS.shirt);
-            meshes.push(torso);
-            
-            // ARMS
-            const leftArm = createCylinder(0.22, 1.4, 10, 1.4, COLORS.skin);
-            leftArm.vertices = leftArm.vertices.map(v => [v[0]-0.9, v[1], v[2]+0.1]);
-            meshes.push(leftArm);
-            
-            const rightArm = createCylinder(0.22, 1.4, 10, 1.4, COLORS.skin);
-            rightArm.vertices = rightArm.vertices.map(v => [v[0]+0.9, v[1], v[2]+0.1]);
-            meshes.push(rightArm);
-            
-            // LEGS
-            const leftLeg = createCylinder(0.28, 1.9, 10, -0.4, COLORS.pants);
-            leftLeg.vertices = leftLeg.vertices.map(v => [v[0]-0.35, v[1], v[2]]);
-            meshes.push(leftLeg);
-            
-            const rightLeg = createCylinder(0.28, 1.9, 10, -0.4, COLORS.pants);
-            rightLeg.vertices = rightLeg.vertices.map(v => [v[0]+0.35, v[1], v[2]]);
-            meshes.push(rightLeg);
-            
-            // BACKPACK
-            const backpackVerts = [
-                [-0.6, 1.8, -0.9], [0.6, 1.8, -0.9], [0.6, 0.8, -1.1], [-0.6, 0.8, -1.1],
-                [-0.7, 1.7, -0.6], [0.7, 1.7, -0.6], [0.7, 1.0, -0.7], [-0.7, 1.0, -0.7]
-            ];
-            const backpackFaces = [
-                [0,1,2,3, COLORS.backpack],
-                [4,5,6,7, COLORS.backpack],
-                [0,4,7,3, COLORS.backpack],
-                [1,5,6,2, COLORS.backpack]
-            ];
-            meshes.push({vertices: backpackVerts, faces: backpackFaces, name: 'backpack'});
-        }
-        
-        function project(x, y, z) {
-            const scale = focalLength / (z + cameraDistance);
             return {
-                x: width/2 + x * scale,
-                y: height/2 - y * scale,
-                scale: scale
+                x: centerX + rx * scale * zoom,
+                y: centerY + ry * scale * zoom,
+                scale: scale * zoom,
+                z: finalZ
             };
         }
         
-        function getFaceDepth(face, vertices) {
-            let sumZ = 0;
-            let count = 0;
-            face.forEach(i => {
-                if (typeof i === 'number') {
-                    sumZ += vertices[i][2];
-                    count++;
-                }
-            });
-            return sumZ / count;
+        function drawCircle(x, y, radius, color, scale = 1) {
+            ctx.beginPath();
+            ctx.arc(x, y, radius * scale, 0, Math.PI * 2);
+            ctx.fillStyle = color;
+            ctx.fill();
+            ctx.strokeStyle = '#222';
+            ctx.lineWidth = 2;
+            ctx.stroke();
         }
         
-        function rotateY(point, angle) {
-            const cos = Math.cos(angle);
-            const sin = Math.sin(angle);
-            const x = point[0] * cos - point[2] * sin;
-            const z = point[0] * sin + point[2] * cos;
-            return [x, point[1], z];
+        function drawRect3D(x1, y1, x2, y2, depth, color) {
+            // Simple 3D rect representation
+            ctx.fillStyle = color;
+            ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
         }
         
-        function drawMesh(mesh, globalRotY, animOffsets) {
-            let transformedVerts = mesh.vertices.map(v => {
-                let p = [...v];
-                // Apply animation offsets if any
-                if (mesh.name === 'leftArm' && animOffsets.leftArm) {
-                    p[1] += animOffsets.leftArm.y || 0;
-                }
-                p = rotateY(p, globalRotY);
-                return p;
-            });
+        function drawCylinder(x, y, radius, height, color, segments = 12) {
+            ctx.fillStyle = color;
+            ctx.strokeStyle = '#222';
+            ctx.lineWidth = 2;
             
-            // Create drawable faces with projected points
-            let drawList = [];
+            // Main body
+            ctx.beginPath();
+            ctx.ellipse(x, y, radius, radius * 0.6, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
             
-            mesh.faces.forEach(face => {
-                const indices = face.slice(0, -1);
-                const color = face[face.length - 1];
-                
-                let projected = indices.map(i => project(transformedVerts[i][0], transformedVerts[i][1], transformedVerts[i][2]));
-                let avgZ = getFaceDepth(indices, transformedVerts);
-                
-                drawList.push({
-                    points: projected,
-                    color: color,
-                    depth: avgZ
-                });
-            });
+            // Top
+            ctx.beginPath();
+            ctx.ellipse(x, y - height, radius, radius * 0.6, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
             
-            // Sort by depth (Painter's algorithm)
-            drawList.sort((a, b) => b.depth - a.depth);
+            // Sides
+            ctx.beginPath();
+            ctx.moveTo(x - radius, y - height);
+            ctx.lineTo(x - radius, y);
+            ctx.moveTo(x + radius, y - height);
+            ctx.lineTo(x + radius, y);
+            ctx.stroke();
+        }
+        
+        function drawHead(proj) {
+            const headX = proj.x;
+            const headY = proj.y - 110;
+            const scale = proj.scale;
             
-            drawList.forEach(item => {
-                ctx.fillStyle = item.color;
-                ctx.strokeStyle = '#222';
-                ctx.lineWidth = 1.5;
-                
-                ctx.beginPath();
-                ctx.moveTo(item.points[0].x, item.points[0].y);
-                for (let i = 1; i < item.points.length; i++) {
-                    ctx.lineTo(item.points[i].x, item.points[i].y);
-                }
-                ctx.closePath();
-                ctx.fill();
-                ctx.stroke();
-            });
+            // Neck
+            ctx.fillStyle = model.skinColor;
+            ctx.fillRect(headX - 18 * scale, headY + 25 * scale, 36 * scale, 35 * scale);
+            
+            // Head base
+            ctx.fillStyle = model.skinColor;
+            ctx.beginPath();
+            ctx.ellipse(headX, headY, 32 * scale, 38 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Hair
+            ctx.fillStyle = model.hairColor;
+            ctx.beginPath();
+            ctx.ellipse(headX, headY - 12 * scale, 34 * scale, 30 * scale, 0, Math.PI * 1.1, Math.PI * 1.9);
+            ctx.fill();
+            
+            // Hair top volume
+            ctx.beginPath();
+            ctx.ellipse(headX + 2, headY - 22 * scale, 26 * scale, 18 * scale, Math.PI / 6, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Face shadow
+            ctx.fillStyle = 'rgba(0,0,0,0.15)';
+            ctx.beginPath();
+            ctx.ellipse(headX + 6 * scale, headY + 4 * scale, 24 * scale, 30 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Eyes
+            const eyeY = headY - 2;
+            const leftEyeX = headX - 11 * scale;
+            const rightEyeX = headX + 11 * scale;
+            
+            // Eye whites
+            ctx.fillStyle = '#fff';
+            ctx.beginPath();
+            ctx.ellipse(leftEyeX, eyeY, 7 * scale, 4 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.ellipse(rightEyeX, eyeY, 7 * scale, 4 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Pupils
+            ctx.fillStyle = '#1a2a1a';
+            ctx.beginPath();
+            ctx.ellipse(leftEyeX + 1, eyeY, 3.5 * scale, 3.5 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.ellipse(rightEyeX + 1, eyeY, 3.5 * scale, 3.5 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Eyebrows
+            ctx.strokeStyle = '#1a2a1a';
+            ctx.lineWidth = 3 * scale;
+            ctx.beginPath();
+            ctx.moveTo(leftEyeX - 9 * scale, eyeY - 13 * scale);
+            ctx.lineTo(leftEyeX + 9 * scale, eyeY - 11 * scale);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(rightEyeX - 9 * scale, eyeY - 13 * scale);
+            ctx.lineTo(rightEyeX + 9 * scale, eyeY - 11 * scale);
+            ctx.stroke();
+            
+            // Glasses
+            ctx.strokeStyle = '#222';
+            ctx.lineWidth = 2.5 * scale;
+            // Left lens
+            ctx.beginPath();
+            ctx.ellipse(leftEyeX, eyeY, 11 * scale, 7 * scale, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            // Right lens
+            ctx.beginPath();
+            ctx.ellipse(rightEyeX, eyeY, 11 * scale, 7 * scale, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            // Bridge
+            ctx.beginPath();
+            ctx.moveTo(leftEyeX + 9 * scale, eyeY - 1);
+            ctx.lineTo(rightEyeX - 9 * scale, eyeY - 1);
+            ctx.stroke();
+            // Arms
+            ctx.beginPath();
+            ctx.moveTo(leftEyeX - 11 * scale, eyeY - 2);
+            ctx.quadraticCurveTo(leftEyeX - 22 * scale, eyeY - 12, leftEyeX - 28 * scale, eyeY + 10);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(rightEyeX + 11 * scale, eyeY - 2);
+            ctx.quadraticCurveTo(rightEyeX + 22 * scale, eyeY - 12, rightEyeX + 28 * scale, eyeY + 10);
+            ctx.stroke();
+            
+            // Nose
+            ctx.strokeStyle = '#c89a6b';
+            ctx.lineWidth = 2.5 * scale;
+            ctx.beginPath();
+            ctx.moveTo(headX, headY + 8 * scale);
+            ctx.lineTo(headX, headY + 22 * scale);
+            ctx.stroke();
+            
+            // Mouth
+            ctx.strokeStyle = '#a56d5a';
+            ctx.lineWidth = 2 * scale;
+            ctx.beginPath();
+            ctx.moveTo(headX - 8 * scale, headY + 28 * scale);
+            ctx.quadraticCurveTo(headX, headY + 32 * scale, headX + 8 * scale, headY + 28 * scale);
+            ctx.stroke();
+            
+            // Mustache
+            ctx.strokeStyle = '#222';
+            ctx.lineWidth = 3 * scale;
+            ctx.beginPath();
+            ctx.moveTo(headX - 12 * scale, headY + 24 * scale);
+            ctx.quadraticCurveTo(headX, headY + 27 * scale, headX + 12 * scale, headY + 24 * scale);
+            ctx.stroke();
+        }
+        
+        function drawTorso(proj) {
+            const x = proj.x;
+            const y = proj.y - 40;
+            const s = proj.scale;
+            
+            // Shirt
+            ctx.fillStyle = model.shirtColor;
+            ctx.beginPath();
+            ctx.moveTo(x - 28 * s, y - 70 * s);
+            ctx.lineTo(x + 28 * s, y - 70 * s);
+            ctx.lineTo(x + 32 * s, y + 15 * s);
+            ctx.lineTo(x - 32 * s, y + 15 * s);
+            ctx.closePath();
+            ctx.fill();
+            
+            // Chest pockets
+            ctx.strokeStyle = '#3a4a2a';
+            ctx.lineWidth = 2.5 * s;
+            ctx.strokeRect(x - 20 * s, y - 45 * s, 13 * s, 18 * s);
+            ctx.strokeRect(x + 7 * s, y - 45 * s, 13 * s, 18 * s);
+            
+            // Collar
+            ctx.fillStyle = '#3f5132';
+            ctx.beginPath();
+            ctx.moveTo(x - 22 * s, y - 68 * s);
+            ctx.lineTo(x, y - 55 * s);
+            ctx.lineTo(x + 22 * s, y - 68 * s);
+            ctx.fill();
+        }
+        
+        function drawArm(proj, side) {
+            const x = proj.x;
+            const y = proj.y - 45;
+            const s = proj.scale;
+            const angle = currentAnim === 'wave' ? Math.sin(time * 8) * 0.6 : 0;
+            
+            let armX = side === 'left' ? x - 30 * s : x + 30 * s;
+            let armY = y - 10;
+            
+            // Upper arm
+            ctx.strokeStyle = model.shirtColor;
+            ctx.lineWidth = model.armThickness * s * 1.1;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(armX, armY);
+            ctx.quadraticCurveTo(
+                armX + (side === 'left' ? -12 : 12) * s, 
+                armY + 35 * s,
+                armX + (side === 'left' ? -25 : 22) * s * Math.cos(angle), 
+                armY + 55 * s
+            );
+            ctx.stroke();
+            
+            // Hand
+            ctx.fillStyle = model.skinColor;
+            ctx.beginPath();
+            ctx.ellipse(
+                armX + (side === 'left' ? -28 : 25) * s * Math.cos(angle), 
+                armY + 60 * s, 
+                11 * s, 8 * s, angle * 0.6, 0, Math.PI * 2
+            );
+            ctx.fill();
+        }
+        
+        function drawLeg(proj, side) {
+            const x = proj.x;
+            const y = proj.y + 20;
+            const s = proj.scale;
+            const bob = currentAnim === 'run' ? Math.sin(time * 12) * 8 : 0;
+            
+            const legX = side === 'left' ? x - 14 * s : x + 14 * s;
+            
+            // Pant leg
+            ctx.fillStyle = model.pantsColor;
+            ctx.beginPath();
+            ctx.moveTo(legX - 13 * s, y);
+            ctx.lineTo(legX + 13 * s, y);
+            ctx.lineTo(legX + 9 * s + bob * 0.3, y + model.legLength * s);
+            ctx.lineTo(legX - 11 * s + bob * 0.3, y + model.legLength * s);
+            ctx.closePath();
+            ctx.fill();
+            
+            // Cargo pocket
+            ctx.fillStyle = '#2a1f18';
+            ctx.fillRect(legX + (side === 'left' ? -22 : 4) * s, y + 35 * s, 14 * s, 22 * s);
+            
+            // Boot
+            ctx.fillStyle = model.bootColor;
+            ctx.fillRect(legX - 13 * s + bob * 0.5, y + model.legLength * s - 8, 24 * s, 18 * s);
+        }
+        
+        function drawBackpack(proj) {
+            const x = proj.x;
+            const y = proj.y - 65;
+            const s = proj.scale;
+            
+            // Main backpack
+            ctx.fillStyle = '#445a35';
+            ctx.beginPath();
+            ctx.moveTo(x - 22 * s, y - 15 * s);
+            ctx.lineTo(x - 32 * s, y + 25 * s);
+            ctx.lineTo(x - 32 * s, y + 55 * s);
+            ctx.lineTo(x + 8 * s, y + 55 * s);
+            ctx.lineTo(x + 8 * s, y + 22 * s);
+            ctx.closePath();
+            ctx.fill();
+            
+            // Straps
+            ctx.strokeStyle = '#2c3a22';
+            ctx.lineWidth = 9 * s;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(x - 18 * s, y - 10 * s);
+            ctx.quadraticCurveTo(x - 45 * s, y + 10 * s, x - 30 * s, y + 65 * s);
+            ctx.stroke();
+            
+            ctx.beginPath();
+            ctx.moveTo(x + 18 * s, y - 10 * s);
+            ctx.quadraticCurveTo(x + 35 * s, y + 15 * s, x + 12 * s, y + 65 * s);
+            ctx.stroke();
+        }
+        
+        function drawBelt(proj) {
+            const x = proj.x;
+            const y = proj.y - 8;
+            const s = proj.scale;
+            
+            ctx.fillStyle = model.beltColor;
+            ctx.fillRect(x - 29 * s, y - 8 * s, 58 * s, 12 * s);
+            
+            // Buckle
+            ctx.fillStyle = '#ddd';
+            ctx.fillRect(x + 8 * s, y - 9 * s, 12 * s, 14 * s);
+        }
+        
+        function render() {
+            ctx.clearRect(0, 0, width, height);
+            
+            // Floor shadow
+            ctx.fillStyle = 'rgba(0,0,0,0.25)';
+            ctx.beginPath();
+            ctx.ellipse(centerX, centerY + 165, 85 * zoom, 18 * zoom, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            const rootProj = { x: 0, y: 0, scale: 1, z: 0 };
+            
+            // Draw from back to front
+            drawBackpack(rootProj);
+            drawTorso(rootProj);
+            drawBelt(rootProj);
+            
+            drawArm(rootProj, 'left');
+            drawLeg(rootProj, 'left');
+            drawLeg(rootProj, 'right');
+            drawArm(rootProj, 'right');
+            
+            // Head
+            drawHead(rootProj);
+            
+            // Watch
+            if (rotationY > -0.4 && rotationY < 0.8) {
+                ctx.fillStyle = '#222';
+                ctx.fillRect(centerX + 28, centerY - 8, 18, 8);
+            }
         }
         
         function animate() {
-            ctx.clearRect(0, 0, width, height);
-            time += 0.05;
-            
-            let animOffsets = { leftArm: {y: 0}, rightArm: {y: 0} };
-            
-            // Animation logic
-            if (currentAnim === 0) { // Idle - breathing
-                const breath = Math.sin(time * 1.5) * 0.04;
-                // subtle sway
-            } 
-            else if (currentAnim === 1) { // Running
-                const runCycle = time * 8;
-                animOffsets.leftArm.y = Math.sin(runCycle) * 0.6;
-                animOffsets.rightArm.y = Math.sin(runCycle + Math.PI) * 0.6;
-            } 
-            else if (currentAnim === 2) { // Wave
-                const wave = Math.sin(time * 6) * 0.8;
-                animOffsets.rightArm.y = wave * 0.4 - 0.3;
-            } 
-            else if (currentAnim === 3) { // Heart
-                animOffsets.leftArm.y = Math.sin(time * 3) * 0.3 - 0.8;
-                animOffsets.rightArm.y = -Math.sin(time * 3) * 0.3 - 0.8;
-            }
-            
-            // Draw order: back to front
-            meshes.forEach(mesh => {
-                if (mesh.name === 'backpack') {
-                    drawMesh(mesh, rotationY, animOffsets);
-                }
-            });
-            
-            meshes.forEach(mesh => {
-                if (!['backpack'].includes(mesh.name)) {
-                    drawMesh(mesh, rotationY, animOffsets);
-                }
-            });
-            
-            // Simple face details (2D overlay on head)
-            ctx.fillStyle = '#111';
-            // Eyes and glasses (simplified)
-            ctx.fillRect(width/2 - 25, height/2 - 80, 12, 6);
-            ctx.fillRect(width/2 + 13, height/2 - 80, 12, 6);
-            
+            time += 0.016;
+            render();
             requestAnimationFrame(animate);
         }
         
-        function setAnimation(n) {
-            currentAnim = n;
-            document.querySelectorAll('button').forEach((btn, i) => {
-                btn.classList.toggle('active', i === n);
+        // Event listeners
+        function initEvents() {
+            canvas.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                prevMouseX = e.clientX;
+            });
+            
+            window.addEventListener('mouseup', () => {
+                isDragging = false;
+            });
+            
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                const delta = (e.clientX - prevMouseX) * 0.008;
+                rotationY += delta;
+                prevMouseX = e.clientX;
+            });
+            
+            canvas.addEventListener('wheel', (e) => {
+                zoom -= e.deltaY * 0.0015;
+                zoom = Math.max(0.6, Math.min(2.2, zoom));
+                e.preventDefault();
+            });
+            
+            // Buttons
+            document.getElementById('idleBtn').addEventListener('click', () => {
+                currentAnim = 'idle';
+                setActiveButton('idleBtn');
+            });
+            
+            document.getElementById('waveBtn').addEventListener('click', () => {
+                currentAnim = 'wave';
+                setActiveButton('waveBtn');
+            });
+            
+            document.getElementById('runBtn').addEventListener('click', () => {
+                currentAnim = 'run';
+                setActiveButton('runBtn');
+            });
+            
+            document.getElementById('loveBtn').addEventListener('click', () => {
+                currentAnim = 'love';
+                setActiveButton('loveBtn');
+            });
+            
+            document.getElementById('resetBtn').addEventListener('click', () => {
+                rotationY = 0;
+                rotationX = 15;
+                zoom = 1;
             });
         }
         
-        // Mouse controls
-        canvas.addEventListener('mousedown', e => {
-            isDragging = true;
-            lastMouseX = e.clientX;
-        });
-        
-        window.addEventListener('mousemove', e => {
-            if (isDragging) {
-                const delta = (e.clientX - lastMouseX) * 0.008;
-                rotationY += delta;
-                lastMouseX = e.clientX;
-            }
-        });
-        
-        window.addEventListener('mouseup', () => isDragging = false);
-        
-        // Keyboard support
-        window.addEventListener('keydown', e => {
-            if (e.key === 'ArrowLeft') rotationY -= 0.1;
-            if (e.key === 'ArrowRight') rotationY += 0.1;
-        });
-        
-        // Init
-        function start() {
-            initModel();
-            animate();
+        function setActiveButton(id) {
+            document.querySelectorAll('.controls button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.getElementById(id).classList.add('active');
         }
         
-        window.onload = start;
+        // Resize handler
+        function resize() {
+            const container = document.querySelector('.container');
+            width = container.clientWidth;
+            height = container.clientHeight;
+            canvas.width = width;
+            canvas.height = height;
+            centerX = width / 2;
+            centerY = height / 2 - 20;
+        }
+        
+        // Initialize
+        function init() {
+            resize();
+            window.addEventListener('resize', resize);
+            initEvents();
+            animate();
+            
+            // Initial pose
+            setTimeout(() => {
+                rotationY = 0.2;
+            }, 300);
+        }
+        
+        window.onload = init;
     </script>
 </body>
 </html>
