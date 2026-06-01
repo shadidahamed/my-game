@@ -3,246 +3,509 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Futuristic Concept Shoe Viewer</title>
+    <title>3D Character - Shadid</title>
     <style>
-        * {
-            box-sizing: border-box;
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
+        
+        body {
             margin: 0;
             padding: 0;
-        }
-        body, html {
-            width: 100%;
-            height: 100%;
             overflow: hidden;
-            background: radial-gradient(circle at center, #25252b 0%, #0d0d11 100%);
-            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            font-family: 'Inter', system_ui, sans-serif;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
         }
-        #canvas-container {
-            width: 100%;
-            height: 100%;
-            position: absolute;
-            top: 0;
-            left: 0;
-            z-index: 1;
+        
+        canvas {
+            display: block;
+            box-shadow: 0 0 60px rgba(0, 0, 0, 0.6);
+            border-radius: 16px;
         }
-        .ui-overlay {
+        
+        .ui {
             position: absolute;
-            bottom: 30px;
+            bottom: 40px;
             left: 50%;
             transform: translateX(-50%);
-            z-index: 10;
-            color: rgba(255, 255, 255, 0.8);
-            text-align: center;
+            display: flex;
+            gap: 12px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            padding: 12px 20px;
+            border-radius: 9999px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+        }
+        
+        button {
+            padding: 14px 28px;
+            background: rgba(255, 255, 255, 0.15);
+            border: none;
+            border-radius: 9999px;
+            color: white;
+            font-weight: 600;
+            font-size: 15px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        button:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-3px);
+        }
+        
+        button.active {
+            background: #22c55e;
+            color: black;
+            box-shadow: 0 0 20px #22c55e;
+        }
+        
+        .info {
+            position: absolute;
+            top: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px 24px;
+            border-radius: 50px;
+            font-size: 14px;
+            backdrop-filter: blur(10px);
             pointer-events: none;
-            letter-spacing: 2px;
-            font-size: 12px;
-            text-transform: uppercase;
+        }
+        
+        .title {
+            position: absolute;
+            top: 30px;
+            right: 40px;
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: -1px;
+            background: linear-gradient(90deg, #22c55e, #86efac);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
         }
     </style>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 </head>
 <body>
-
-    <div class="ui-overlay">Left Click + Drag to Rotate | Scroll to Zoom</div>
-    <div id="canvas-container"></div>
+    <canvas id="canvas" width="1000" height="700"></canvas>
+    
+    <div class="title">SHADID • 3D</div>
+    <div class="info">DRAG TO ROTATE • SCROLL TO ZOOM</div>
+    
+    <div class="ui">
+        <button id="btn-idle" class="active">Idle</button>
+        <button id="btn-run">Run</button>
+        <button id="btn-wave">Say Hi</button>
+        <button id="btn-heart">Love</button>
+    </div>
 
     <script>
-        let scene, camera, renderer, controls;
-        const container = document.getElementById('canvas-container');
-
-        init();
-        animate();
-
-        function init() {
-            // 1. Scene Setup
-            scene = new THREE.Scene();
-
-            // 2. Camera Setup
-            camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 100);
-            camera.position.set(3, 1.5, 4);
-
-            // 3. Renderer Setup (With premium shadows and anti-aliasing)
-            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-            renderer.setSize(window.innerWidth, window.innerHeight);
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-            renderer.shadowMap.enabled = true;
-            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-            renderer.toneMapping = THREE.ACESFilmicToneMapping;
-            renderer.toneMappingExposure = 1.2;
-            container.appendChild(renderer.domElement);
-
-            // 4. Interactive Controls
-            controls = new THREE.OrbitControls(camera, renderer.domElement);
-            controls.enableDamping = true;
-            controls.dampingFactor = 0.05;
-            controls.minDistance = 2;
-            controls.maxDistance = 10;
-
-            // 5. Studio Lighting Setup (Crucial for capturing the soft curves)
-            const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
-            scene.add(ambientLight);
-
-            // Key Light (Top-front-right, bright white to catch edges)
-            const keyLight = new THREE.DirectionalLight(0xffffff, 1.5);
-            keyLight.position.set(5, 8, 5);
-            keyLight.castShadow = true;
-            keyLight.shadow.mapSize.width = 2048;
-            keyLight.shadow.mapSize.height = 2048;
-            keyLight.shadow.bias = -0.0001;
-            scene.add(keyLight);
-
-            // Fill Light (Soft blue from opposite side to mimic the image reflection)
-            const fillLight = new THREE.DirectionalLight(0x5588ff, 0.6);
-            fillLight.position.set(-5, 3, -2);
-            scene.add(fillLight);
-
-            // Rim Light (Brilliant glow from behind to accent the silhouette)
-            const rimLight = new THREE.DirectionalLight(0xffaa55, 0.5);
-            rimLight.position.set(0, 4, -6);
-            scene.add(rimLight);
-
-            // 6. Generate the Code-Based Model
-            createShoeModel();
-
-            // 7. Ground Shadow Plane
-            const shadowGeo = new THREE.PlaneGeometry(10, 10);
-            const shadowMat = new THREE.ShadowMaterial({ opacity: 0.4 });
-            const shadowPlane = new THREE.Mesh(shadowGeo, shadowMat);
-            shadowPlane.rotation.x = -Math.PI / 2;
-            shadowPlane.position.y = -0.65;
-            shadowPlane.receiveShadow = true;
-            scene.add(shadowPlane);
-
-            // Floor soft grid guide lines
-            const grid = new THREE.GridHelper(20, 40, 0x33333b, 0x222226);
-            grid.position.y = -0.64;
-            scene.add(grid);
-
-            window.addEventListener('resize', onWindowResize, false);
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        let width = 1000;
+        let height = 700;
+        
+        // Camera
+        let rotY = 0;
+        let rotX = 0;
+        let zoom = 1.8;
+        
+        // Animation state
+        let currentMode = 'idle';
+        let time = 0;
+        let isDragging = false;
+        let prevMouseX = 0;
+        let prevMouseY = 0;
+        
+        // Character parameters (based on reference images: South Asian male, glasses, olive shirt, cargo pants)
+        const skinColor = '#e8c39e';
+        const hairColor = '#1a1a1a';
+        const shirtColor = '#4a6c3d';
+        const pantsColor = '#4a3c2a';
+        const shoeColor = '#3a2a1a';
+        const backpackColor = '#3a5c2a';
+        
+        // 3D Joint positions (local space)
+        let joints = {
+            head: {x: 0, y: -1.8, z: 0},
+            neck: {x: 0, y: -1.2, z: 0},
+            shoulderL: {x: -0.4, y: -1.0, z: 0},
+            shoulderR: {x: 0.4, y: -1.0, z: 0},
+            elbowL: {x: -0.7, y: -0.4, z: 0},
+            elbowR: {x: 0.7, y: -0.4, z: 0},
+            handL: {x: -0.8, y: 0.1, z: 0},
+            handR: {x: 0.8, y: 0.1, z: 0},
+            hipL: {x: -0.25, y: 0.3, z: 0},
+            hipR: {x: 0.25, y: 0.3, z: 0},
+            kneeL: {x: -0.3, y: 1.1, z: 0},
+            kneeR: {x: 0.3, y: 1.1, z: 0},
+            footL: {x: -0.35, y: 1.9, z: 0},
+            footR: {x: 0.35, y: 1.9, z: 0},
+            // Backpack
+            backpackTop: {x: 0, y: -0.8, z: 0.4}
+        };
+        
+        // Animation variables
+        let armSwing = 0;
+        let legSwing = 0;
+        let breath = 0;
+        let waveAngle = 0;
+        let heartPhase = 0;
+        
+        function resize() {
+            width = window.innerWidth * 0.9;
+            height = window.innerHeight * 0.9;
+            canvas.width = width;
+            canvas.height = height;
         }
-
-        function createShoeModel() {
-            const shoeGroup = new THREE.Group();
-
-            // --- MATERIAL COMPOSITION (Premium Matte Cyberpunk Finish) ---
-            // We use standard PBR properties to get that sleek, futuristic plastic/rubber texture
-            const shoeMaterial = new THREE.MeshStandardMaterial({
-                color: 0x252830,       // Base deep slate gray
-                roughness: 0.25,       // Smooth satin feel
-                metalness: 0.1,        // Non-metallic rubber compound
-                side: THREE.DoubleSide
-            });
-
-            // Modify material to inject the exact neon-green to blue vertical gradient seen in your image
-            shoeMaterial.onBeforeCompile = (shader) => {
-                shader.vertexShader = shader.vertexShader.replace(
-                    `#include <common>`,
-                    `#include <common>
-                     varying vec3 vPosition;`
-                );
-                shader.vertexShader = shader.vertexShader.replace(
-                    `#include <begin_vertex>`,
-                    `#include <begin_vertex>
-                     vPosition = position;`
-                );
-                shader.fragmentShader = shader.fragmentShader.replace(
-                    `#include <common>`,
-                    `#include <common>
-                     varying vec3 vPosition;`
-                );
-                shader.fragmentShader = shader.fragmentShader.replace(
-                    `vec4 diffuseColor = vec4( diffuse, opacity );`,
-                    `
-                    // Calculate a dynamic gradient using the shoe's local Y/Z height axes
-                    float gradientFactor = smoothstep(-0.4, 0.4, vPosition.y + (vPosition.z * 0.15));
-                    
-                    // Match colors: Vibrant Cyan/Volt Neon Green blending into a Deep Obsidian Purple/Blue
-                    vec3 colorBottom = vec3(0.05, 0.95, 0.55); 
-                    vec3 colorTop = vec3(0.12, 0.14, 0.22);
-                    vec3 finalColor = mix(colorBottom, colorTop, gradientFactor);
-                    
-                    vec4 diffuseColor = vec4( finalColor, opacity );
-                    `
-                );
+        
+        window.addEventListener('resize', resize);
+        resize();
+        
+        // Project 3D point to 2D
+        function project(p) {
+            // Rotate Y
+            let x = p.x * Math.cos(rotY) - p.z * Math.sin(rotY);
+            let z = p.x * Math.sin(rotY) + p.z * Math.cos(rotY);
+            let y = p.y;
+            
+            // Rotate X (limited)
+            let yy = y * Math.cos(rotX) - z * Math.sin(rotX);
+            let zz = y * Math.sin(rotX) + z * Math.cos(rotX);
+            
+            // Perspective
+            const focal = 800 * zoom;
+            const scale = focal / (focal + zz + 8);
+            
+            return {
+                x: width/2 + x * scale * 120,
+                y: height/2 + yy * scale * 120 - 80,
+                scale: scale
             };
-
-            // --- SHAPE DEFINTION (Mathematical Curve Map of the Slide) ---
-            const shoeShape = new THREE.Shape();
-            
-            // Starting at the heel base
-            shoeShape.moveTo(-1.0, -0.3);
-            // Dynamic swoop curves defining the chunky aero sole up to the toe cap
-            shoeShape.quadraticCurveTo(-0.6, -0.5, 0.0, -0.5);   // Midsole dip
-            shoeShape.quadraticCurveTo(0.8, -0.5, 1.2, -0.2);    // Front toe curve up
-            shoeShape.quadraticCurveTo(1.4, 0.0, 1.1, 0.2);     // Toe guard turn
-            // Upper ridge line and aerodynamics
-            shoeShape.quadraticCurveTo(0.7, 0.3, 0.4, 0.5);     // Front tongue rise
-            shoeShape.quadraticCurveTo(0.0, 0.6, -0.2, 0.2);    // Ankle opening drop
-            shoeShape.quadraticCurveTo(-0.6, 0.4, -0.9, 0.2);   // Heel cup rise
-            shoeShape.quadraticCurveTo(-1.1, -0.1, -1.0, -0.3); // Back to heel base
-
-            // --- HOLLOW CUTOUTS (The Organic Open Spaces in the slide structure) ---
-            const ankleHole = new THREE.Path();
-            ankleHole.moveTo(-0.1, 0.1);
-            ankleHole.quadraticCurveTo(0.2, 0.3, 0.4, 0.1);
-            ankleHole.quadraticCurveTo(0.2, -0.1, -0.1, 0.1);
-            shoeShape.holes.push(ankleHole);
-
-            const sideVentHole = new THREE.Path();
-            sideVentHole.moveTo(0.5, -0.15);
-            sideVentHole.quadraticCurveTo(0.7, -0.1, 0.8, -0.2);
-            sideVentHole.quadraticCurveTo(0.6, -0.3, 0.5, -0.15);
-            shoeShape.holes.push(sideVentHole);
-
-            // --- EXTRUSION SETTINGS (Creating 3D Volume from the 2D Curve) ---
-            const extrudeSettings = {
-                depth: 0.5,
-                bevelEnabled: true,
-                bevelSegments: 8,
-                steps: 2,
-                bevelSize: 0.08,
-                bevelThickness: 0.08
-            };
-
-            const shoeMesh = new THREE.Mesh(new THREE.ExtrudeGeometry(shoeShape, extrudeSettings), shoeMaterial);
-            
-            // Center the shoe over the origin point
-            shoeMesh.position.set(0, 0, -0.25); 
-            shoeMesh.castShadow = true;
-            shoeMesh.receiveShadow = true;
-            shoeGroup.add(shoeMesh);
-
-            // --- ADDTIONAL DETAIL LAYER: The Accent Sole Overlay ---
-            const soleShape = new THREE.Shape();
-            soleShape.moveTo(-0.9, -0.35);
-            soleShape.quadraticCurveTo(0.0, -0.52, 1.1, -0.25);
-            soleShape.quadraticCurveTo(1.15, -0.35, 1.0, -0.45);
-            soleShape.quadraticCurveTo(0.0, -0.6, -0.8, -0.45);
-            
-            const soleExtrudeSettings = { depth: 0.56, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.04, bevelSegments: 4 };
-            const soleMesh = new THREE.Mesh(new THREE.ExtrudeGeometry(soleShape, soleExtrudeSettings), shoeMaterial);
-            soleMesh.position.set(0, 0, -0.28);
-            soleMesh.castShadow = true;
-            shoeGroup.add(soleMesh);
-
-            // Subtle default presentation angle matching your concepts
-            shoeGroup.rotation.y = -Math.PI / 5; 
-            
-            scene.add(shoeGroup);
         }
-
-        function onWindowResize() {
-            camera.aspect = window.innerWidth / window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
+        
+        // Draw thick line between two points
+        function drawLimb(p1, p2, thickness, color) {
+            const proj1 = project(p1);
+            const proj2 = project(p2);
+            
+            ctx.strokeStyle = color;
+            ctx.lineWidth = thickness * proj1.scale * 1.8;
+            ctx.lineCap = 'round';
+            ctx.shadowBlur = 8;
+            ctx.shadowColor = 'rgba(0,0,0,0.6)';
+            
+            ctx.beginPath();
+            ctx.moveTo(proj1.x, proj1.y);
+            ctx.lineTo(proj2.x, proj2.y);
+            ctx.stroke();
+            
+            ctx.shadowBlur = 0;
         }
-
+        
+        // Draw head
+        function drawHead() {
+            const headPos = project(joints.head);
+            const scale = headPos.scale * 55;
+            
+            // Head base
+            ctx.fillStyle = skinColor;
+            ctx.beginPath();
+            ctx.ellipse(headPos.x, headPos.y - 8, scale * 0.95, scale * 1.1, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Hair
+            ctx.fillStyle = hairColor;
+            ctx.beginPath();
+            ctx.ellipse(headPos.x, headPos.y - 22, scale * 0.95, scale * 0.65, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Glasses
+            ctx.strokeStyle = '#222';
+            ctx.lineWidth = scale * 0.12;
+            ctx.beginPath();
+            ctx.ellipse(headPos.x - scale*0.35, headPos.y - 8, scale*0.28, scale*0.25, 0, 0, Math.PI*2);
+            ctx.ellipse(headPos.x + scale*0.35, headPos.y - 8, scale*0.28, scale*0.25, 0, 0, Math.PI*2);
+            ctx.moveTo(headPos.x - scale*0.07, headPos.y - 8);
+            ctx.lineTo(headPos.x + scale*0.07, headPos.y - 8);
+            ctx.stroke();
+            
+            // Eyes
+            ctx.fillStyle = '#111';
+            ctx.beginPath();
+            ctx.ellipse(headPos.x - scale*0.32, headPos.y - 8, scale*0.08, scale*0.12, 0, 0, Math.PI*2);
+            ctx.ellipse(headPos.x + scale*0.32, headPos.y - 8, scale*0.08, scale*0.12, 0, 0, Math.PI*2);
+            ctx.fill();
+            
+            // Eye shine
+            ctx.fillStyle = 'white';
+            ctx.beginPath();
+            ctx.arc(headPos.x - scale*0.35, headPos.y - 12, scale*0.03, 0, Math.PI*2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(headPos.x + scale*0.29, headPos.y - 12, scale*0.03, 0, Math.PI*2);
+            ctx.fill();
+            
+            // Mouth
+            ctx.strokeStyle = '#c26b5e';
+            ctx.lineWidth = scale * 0.08;
+            ctx.beginPath();
+            ctx.moveTo(headPos.x - scale*0.22, headPos.y + 18);
+            ctx.quadraticCurveTo(headPos.x, headPos.y + 22, headPos.x + scale*0.22, headPos.y + 18);
+            ctx.stroke();
+        }
+        
+        // Draw torso
+        function drawTorso() {
+            const neck = project(joints.neck);
+            const hipCenter = project({x:0, y:0.4, z:0});
+            
+            // Shirt
+            ctx.fillStyle = shirtColor;
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 6;
+            
+            const widthTop = 65 * neck.scale;
+            const widthBottom = 75 * hipCenter.scale;
+            
+            ctx.beginPath();
+            ctx.moveTo(neck.x - widthTop, neck.y);
+            ctx.lineTo(neck.x + widthTop, neck.y);
+            ctx.lineTo(hipCenter.x + widthBottom, hipCenter.y + 40);
+            ctx.lineTo(hipCenter.x - widthBottom, hipCenter.y + 40);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            
+            // Backpack
+            const bp = project(joints.backpackTop);
+            ctx.fillStyle = backpackColor;
+            ctx.beginPath();
+            ctx.ellipse(bp.x, bp.y + 25, 38 * bp.scale, 55 * bp.scale, Math.PI / 6, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        
+        function drawLegs() {
+            // Left leg
+            drawLimb(joints.hipL, joints.kneeL, 28, pantsColor);
+            drawLimb(joints.kneeL, joints.footL, 24, pantsColor);
+            
+            // Right leg
+            drawLimb(joints.hipR, joints.kneeR, 28, pantsColor);
+            drawLimb(joints.kneeR, joints.footR, 24, pantsColor);
+            
+            // Shoes
+            const footLProj = project(joints.footL);
+            const footRProj = project(joints.footR);
+            
+            ctx.fillStyle = shoeColor;
+            ctx.fillRect(footLProj.x - 22 * footLProj.scale, footLProj.y - 8, 44 * footLProj.scale, 18 * footLProj.scale);
+            ctx.fillRect(footRProj.x - 22 * footRProj.scale, footRProj.y - 8, 44 * footRProj.scale, 18 * footRProj.scale);
+        }
+        
+        function drawArms() {
+            // Left arm
+            drawLimb(joints.shoulderL, joints.elbowL, 22, shirtColor);
+            drawLimb(joints.elbowL, joints.handL, 18, skinColor);
+            
+            // Right arm
+            drawLimb(joints.shoulderR, joints.elbowR, 22, shirtColor);
+            drawLimb(joints.elbowR, joints.handR, 18, skinColor);
+            
+            // Hands
+            const handL = project(joints.handL);
+            const handR = project(joints.handR);
+            ctx.fillStyle = skinColor;
+            ctx.beginPath();
+            ctx.arc(handL.x, handL.y, 14 * handL.scale, 0, Math.PI*2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(handR.x, handR.y, 14 * handR.scale, 0, Math.PI*2);
+            ctx.fill();
+        }
+        
+        function updateJoints() {
+            const t = time * 0.08;
+            breath = Math.sin(time * 0.003) * 0.04;
+            
+            // Base pose
+            joints.neck.y = -1.2 + breath;
+            joints.head.y = -1.8 + breath;
+            
+            if (currentMode === 'idle') {
+                armSwing = Math.sin(t * 1.2) * 0.15;
+                legSwing = Math.sin(t * 1.1) * 0.08;
+                
+                joints.elbowL.x = -0.65 + Math.sin(t * 1.5) * 0.1;
+                joints.elbowR.x = 0.65 - Math.sin(t * 1.5) * 0.1;
+                
+                joints.handL.y = 0.1 + Math.sin(t * 1.8) * 0.15;
+                joints.handR.y = 0.1 - Math.sin(t * 1.8) * 0.15;
+            } 
+            else if (currentMode === 'run') {
+                armSwing = Math.sin(t * 6) * 1.4;
+                legSwing = Math.sin(t * 6) * 1.6;
+                
+                joints.elbowL.x = -0.4 + Math.sin(t * 6) * 0.6;
+                joints.elbowR.x = 0.4 - Math.sin(t * 6) * 0.6;
+                
+                joints.handL.y = -0.4 + Math.cos(t * 6) * 0.6;
+                joints.handR.y = -0.4 - Math.cos(t * 6) * 0.6;
+                
+                joints.kneeL.y = 1.1 + Math.sin(t * 6 + 1) * 0.8;
+                joints.kneeR.y = 1.1 + Math.sin(t * 6) * 0.8;
+            } 
+            else if (currentMode === 'wave') {
+                waveAngle = Math.sin(time * 0.012) * 1.8 + 0.6;
+                
+                joints.elbowR.x = 0.9;
+                joints.elbowR.y = -0.8;
+                joints.handR.x = 1.1;
+                joints.handR.y = -1.4 + Math.sin(time * 0.025) * 0.6;
+            } 
+            else if (currentMode === 'heart') {
+                heartPhase = (Math.sin(time * 0.008) + 1) * 0.5;
+                
+                // Left hand
+                joints.handL.x = -0.4 + Math.sin(heartPhase * Math.PI) * 0.6;
+                joints.handL.y = 0.6 - heartPhase * 1.2;
+                
+                // Right hand
+                joints.handR.x = 0.4 - Math.sin(heartPhase * Math.PI) * 0.6;
+                joints.handR.y = 0.6 - heartPhase * 1.2;
+            }
+            
+            // Leg animation common
+            if (currentMode !== 'wave') {
+                joints.kneeL.x = -0.3 + Math.sin(legSwing) * 0.3;
+                joints.kneeR.x = 0.3 - Math.sin(legSwing) * 0.3;
+                
+                joints.footL.y = 1.9 + Math.abs(Math.sin(legSwing * 1.3)) * 0.3;
+                joints.footR.y = 1.9 + Math.abs(Math.sin(legSwing * 1.3 + 2)) * 0.3;
+            }
+        }
+        
+        function render() {
+            ctx.save();
+            ctx.clearRect(0, 0, width, height);
+            
+            // Soft background gradient
+            const grad = ctx.createLinearGradient(0, 0, 0, height);
+            grad.addColorStop(0, '#0f172a');
+            grad.addColorStop(1, '#1e2937');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, width, height);
+            
+            // Floor
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.7)';
+            ctx.fillRect(0, height * 0.65, width, height);
+            
+            updateJoints();
+            
+            // Draw order: legs -> torso -> arms -> head
+            drawLegs();
+            drawTorso();
+            drawArms();
+            drawHead();
+            
+            // Subtle shadow under feet
+            const footCenterX = (project(joints.footL).x + project(joints.footR).x) / 2;
+            ctx.fillStyle = 'rgba(0,0,0,0.3)';
+            ctx.beginPath();
+            ctx.ellipse(footCenterX, height * 0.78, 85, 18, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.restore();
+        }
+        
         function animate() {
+            time += 16;
+            render();
             requestAnimationFrame(animate);
-            controls.update();
-            renderer.render(scene, camera);
         }
+        
+        // Mouse controls
+        canvas.addEventListener('mousedown', e => {
+            isDragging = true;
+            prevMouseX = e.clientX;
+            prevMouseY = e.clientY;
+        });
+        
+        window.addEventListener('mouseup', () => isDragging = false);
+        
+        window.addEventListener('mousemove', e => {
+            if (!isDragging) return;
+            
+            const dx = e.clientX - prevMouseX;
+            const dy = e.clientY - prevMouseY;
+            
+            rotY += dx * 0.006;
+            rotX += dy * 0.006;
+            rotX = Math.max(-0.8, Math.min(0.8, rotX));
+            
+            prevMouseX = e.clientX;
+            prevMouseY = e.clientY;
+        });
+        
+        // Zoom with wheel
+        canvas.addEventListener('wheel', e => {
+            zoom += e.deltaY * -0.0015;
+            zoom = Math.max(0.8, Math.min(3.5, zoom));
+            e.preventDefault();
+        });
+        
+        // Button controls
+        function setMode(mode) {
+            currentMode = mode;
+            
+            document.querySelectorAll('button').forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.id === `btn-${mode}`) btn.classList.add('active');
+            });
+        }
+        
+        document.getElementById('btn-idle').addEventListener('click', () => setMode('idle'));
+        document.getElementById('btn-run').addEventListener('click', () => setMode('run'));
+        document.getElementById('btn-wave').addEventListener('click', () => setMode('wave'));
+        document.getElementById('btn-heart').addEventListener('click', () => setMode('heart'));
+        
+        // Keyboard shortcuts
+        document.addEventListener('keydown', e => {
+            if (e.key === '1') setMode('idle');
+            if (e.key === '2') setMode('run');
+            if (e.key === '3') setMode('wave');
+            if (e.key === '4') setMode('heart');
+        });
+        
+        // Touch support
+        let lastTouchX = 0;
+        canvas.addEventListener('touchstart', e => {
+            isDragging = true;
+            lastTouchX = e.touches[0].clientX;
+        });
+        
+        canvas.addEventListener('touchmove', e => {
+            if (!isDragging) return;
+            const dx = e.touches[0].clientX - lastTouchX;
+            rotY += dx * 0.008;
+            lastTouchX = e.touches[0].clientX;
+            e.preventDefault();
+        });
+        
+        canvas.addEventListener('touchend', () => isDragging = false);
+        
+        // Start
+        animate();
+        
+        // Welcome message
+        console.log('%c3D Character loaded successfully! ✨\nDrag to rotate, scroll to zoom.', 'color:#22c55e; font-family:monospace');
     </script>
 </body>
 </html>
