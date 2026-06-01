@@ -3,509 +3,625 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>3D Character - Shadid</title>
+    <title>Procedural 3D Character Engine</title>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
-        
-        body {
+        :root {
+            --bg-grad-start: #141e30;
+            --bg-grad-end: #243b55;
+            --glass-bg: rgba(255, 255, 255, 0.07);
+            --glass-border: rgba(255, 255, 255, 0.15);
+            --glass-text: #f0f4f8;
+            --active-color: #4ed9a8;
+        }
+
+        * {
+            box-sizing: border-box;
             margin: 0;
             padding: 0;
-            overflow: hidden;
-            background: linear-gradient(135deg, #1a1a2e, #16213e);
-            font-family: 'Inter', system_ui, sans-serif;
-            height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            color: white;
+            user-select: none;
         }
-        
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: linear-gradient(135deg, var(--bg-grad-start), var(--bg-grad-end));
+            color: var(--glass-text);
+        }
+
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+        }
+
+        #canvas-container:active {
+            cursor: grabbing;
+        }
+
         canvas {
             display: block;
-            box-shadow: 0 0 60px rgba(0, 0, 0, 0.6);
-            border-radius: 16px;
+            width: 100%;
+            height: 100%;
         }
-        
-        .ui {
+
+        /* Glassmorphic UI Dashboard */
+        .ui-panel {
             position: absolute;
-            bottom: 40px;
+            bottom: 30px;
             left: 50%;
             transform: translateX(-50%);
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 12px 24px;
             display: flex;
-            gap: 12px;
-            background: rgba(255, 255, 255, 0.1);
-            backdrop-filter: blur(20px);
-            padding: 12px 20px;
-            border-radius: 9999px;
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+            gap: 15px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            z-index: 10;
+            transition: all 0.3s ease;
         }
-        
-        button {
-            padding: 14px 28px;
-            background: rgba(255, 255, 255, 0.15);
-            border: none;
-            border-radius: 9999px;
-            color: white;
+
+        .btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--glass-border);
+            color: var(--glass-text);
+            padding: 10px 20px;
+            font-size: 14px;
             font-weight: 600;
-            font-size: 15px;
+            border-radius: 12px;
             cursor: pointer;
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            outline: none;
             display: flex;
             align-items: center;
-            gap: 8px;
+            justify-content: center;
         }
-        
-        button:hover {
-            background: rgba(255, 255, 255, 0.3);
-            transform: translateY(-3px);
+
+        .btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            border-color: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
         }
-        
-        button.active {
-            background: #22c55e;
-            color: black;
-            box-shadow: 0 0 20px #22c55e;
+
+        .btn:active {
+            transform: translateY(0);
         }
-        
-        .info {
+
+        .btn.active {
+            background: linear-gradient(135deg, rgba(78, 217, 168, 0.2), rgba(78, 217, 168, 0.4));
+            border-color: var(--active-color);
+            color: #fff;
+            box-shadow: 0 0 15px rgba(78, 217, 168, 0.3);
+        }
+
+        .instructions {
             position: absolute;
-            top: 30px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: rgba(0, 0, 0, 0.5);
-            padding: 10px 24px;
-            border-radius: 50px;
-            font-size: 14px;
-            backdrop-filter: blur(10px);
+            top: 20px;
+            left: 20px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--glass-border);
+            padding: 12px 18px;
+            border-radius: 12px;
             pointer-events: none;
+            font-size: 12px;
+            letter-spacing: 0.5px;
+            line-height: 1.5;
         }
-        
-        .title {
-            position: absolute;
-            top: 30px;
-            right: 40px;
-            font-size: 22px;
-            font-weight: 700;
-            letter-spacing: -1px;
-            background: linear-gradient(90deg, #22c55e, #86efac);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
+
+        .instructions h3 {
+            font-size: 14px;
+            margin-bottom: 4px;
+            color: var(--active-color);
+        }
+
+        @media (max-width: 600px) {
+            .ui-panel {
+                flex-wrap: wrap;
+                width: 90%;
+                justify-content: center;
+                bottom: 15px;
+            }
+            .btn {
+                flex: 1 1 40%;
+                padding: 8px 12px;
+                font-size: 12px;
+            }
         }
     </style>
 </head>
 <body>
-    <canvas id="canvas" width="1000" height="700"></canvas>
-    
-    <div class="title">SHADID • 3D</div>
-    <div class="info">DRAG TO ROTATE • SCROLL TO ZOOM</div>
-    
-    <div class="ui">
-        <button id="btn-idle" class="active">Idle</button>
-        <button id="btn-run">Run</button>
-        <button id="btn-wave">Say Hi</button>
-        <button id="btn-heart">Love</button>
+
+    <div id="canvas-container">
+        <canvas id="renderCanvas"></canvas>
+    </div>
+
+    <div class="instructions">
+        <h3>CONTROLS</h3>
+        <p>• Left Click + Drag to Orbit Camera</p>
+        <p>• Use dashboard below to shift cycles</p>
+    </div>
+
+    <div class="ui-panel">
+        <button class="btn active" onclick="setAnimation('Idle')">Idle</button>
+        <button class="btn" onclick="setAnimation('Running')">Running</button>
+        <button class="btn" onclick="setAnimation('Saying Hi')">Saying Hi</button>
+        <button class="btn" onclick="setAnimation('Love Sign')">Love Sign</button>
     </div>
 
     <script>
-        const canvas = document.getElementById('canvas');
+        /**
+         * PROCEDURAL ENGINE MODEL SPECIFICATION:
+         * South Asian male, sharp well-defined jawline, short textured dark hair with distinct hairline,
+         * rectangular clear-lens thin glasses, neat stubble mustache profile, athletic lean build.
+         * Attire: Olive-green utility button-down shirt, brown tapered cargo pants, dark brown leather boots.
+         */
+
+        const canvas = document.getElementById('renderCanvas');
         const ctx = canvas.getContext('2d');
-        let width = 1000;
-        let height = 700;
-        
-        // Camera
-        let rotY = 0;
-        let rotX = 0;
-        let zoom = 1.8;
-        
-        // Animation state
-        let currentMode = 'idle';
-        let time = 0;
+        let width, height;
+
+        // Camera / Interaction state
+        let cameraAngleX = 0.2; // Radian rotation around Y axis
+        let cameraAngleY = 0.1; // Radian rotation around X axis
+        let targetAngleX = 0.3;
+        let targetAngleY = 0.0;
+        let zoom = 14.5;
         let isDragging = false;
-        let prevMouseX = 0;
-        let prevMouseY = 0;
-        
-        // Character parameters (based on reference images: South Asian male, glasses, olive shirt, cargo pants)
-        const skinColor = '#e8c39e';
-        const hairColor = '#1a1a1a';
-        const shirtColor = '#4a6c3d';
-        const pantsColor = '#4a3c2a';
-        const shoeColor = '#3a2a1a';
-        const backpackColor = '#3a5c2a';
-        
-        // 3D Joint positions (local space)
-        let joints = {
-            head: {x: 0, y: -1.8, z: 0},
-            neck: {x: 0, y: -1.2, z: 0},
-            shoulderL: {x: -0.4, y: -1.0, z: 0},
-            shoulderR: {x: 0.4, y: -1.0, z: 0},
-            elbowL: {x: -0.7, y: -0.4, z: 0},
-            elbowR: {x: 0.7, y: -0.4, z: 0},
-            handL: {x: -0.8, y: 0.1, z: 0},
-            handR: {x: 0.8, y: 0.1, z: 0},
-            hipL: {x: -0.25, y: 0.3, z: 0},
-            hipR: {x: 0.25, y: 0.3, z: 0},
-            kneeL: {x: -0.3, y: 1.1, z: 0},
-            kneeR: {x: 0.3, y: 1.1, z: 0},
-            footL: {x: -0.35, y: 1.9, z: 0},
-            footR: {x: 0.35, y: 1.9, z: 0},
-            // Backpack
-            backpackTop: {x: 0, y: -0.8, z: 0.4}
+        let previousMousePosition = { x: 0, y: 0 };
+        let currentAnimation = 'Idle';
+        let animTime = 0;
+
+        // Colors Palette mapping procedural assets
+        const Palette = {
+            skin: '#c69271',
+            skinShadow: '#ab7858',
+            hair: '#1a1818',
+            shirt: '#556b2f', // Olive green
+            shirtDark: '#415224',
+            pants: '#4a3321', // Dark brown cargo
+            pantsDark: '#362417',
+            boots: '#2b1a0e',
+            glasses: 'rgba(255, 255, 255, 0.7)',
+            glassesFrame: '#2c3e50',
+            backpack: '#3d4d23'
         };
-        
-        // Animation variables
-        let armSwing = 0;
-        let legSwing = 0;
-        let breath = 0;
-        let waveAngle = 0;
-        let heartPhase = 0;
-        
-        function resize() {
-            width = window.innerWidth * 0.9;
-            height = window.innerHeight * 0.9;
-            canvas.width = width;
-            canvas.height = height;
+
+        // Standard Vector3 Math
+        class Vec3 {
+            constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+            add(v) { return new Vec3(this.x + v.x, this.y + v.y, this.z + v.z); }
         }
-        
+
+        // Structure definitions for hierarchical skeleton nodes
+        class Joint {
+            constructor(name, parent = null, offset = new Vec3()) {
+                this.name = name;
+                this.parent = parent;
+                this.offset = offset; // Offset relative to parent
+                this.pos = new Vec3();  // Absolute world space coordinate
+                this.rot = new Vec3();  // Local rotations (X, Y, Z)
+            }
+        }
+
+        // Initialize Skeleton Hierarchy
+        const joints = {};
+        joints.root = new Joint('root', null, new Vec3(0, 0, 0));
+        joints.pelvis = new Joint('pelvis', joints.root, new Vec3(0, 0, 0));
+        joints.spine = new Joint('spine', joints.pelvis, new Vec3(0, 1.2, 0));
+        joints.chest = new Joint('chest', joints.spine, new Vec3(0, 1.2, 0));
+        joints.neck = new Joint('neck', joints.chest, new Vec3(0, 0.6, 0));
+        joints.head = new Joint('head', joints.neck, new Vec3(0, 0.4, 0));
+
+        // Left Arm
+        joints.l_shoulder = new Joint('l_shoulder', joints.chest, new Vec3(-0.9, 0.4, 0));
+        joints.l_elbow = new Joint('l_elbow', joints.l_shoulder, new Vec3(-0.8, -0.8, 0));
+        joints.l_hand = new Joint('l_hand', joints.l_elbow, new Vec3(-0.7, -0.6, 0));
+
+        // Right Arm
+        joints.r_shoulder = new Joint('r_shoulder', joints.chest, new Vec3(0.9, 0.4, 0));
+        joints.r_elbow = new Joint('r_elbow', joints.r_shoulder, new Vec3(0.8, -0.8, 0));
+        joints.r_hand = new Joint('r_hand', joints.r_elbow, new Vec3(0.7, -0.6, 0));
+
+        // Left Leg
+        joints.l_hip = new Joint('l_hip', joints.pelvis, new Vec3(-0.45, -0.2, 0));
+        joints.l_knee = new Joint('l_knee', joints.l_hip, new Vec3(0, -1.3, 0.05));
+        joints.l_ankle = new Joint('l_ankle', joints.l_knee, new Vec3(0, -1.3, -0.05));
+
+        // Right Leg
+        joints.r_hip = new Joint('r_hip', joints.pelvis, new Vec3(0.45, -0.2, 0));
+        joints.r_knee = new Joint('r_knee', joints.r_hip, new Vec3(0, -1.3, 0.05));
+        joints.r_ankle = new Joint('r_ankle', joints.r_knee, new Vec3(0, -1.3, -0.05));
+
+        // Mesh Generation structures
+        let polygons = [];
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
         window.addEventListener('resize', resize);
         resize();
-        
-        // Project 3D point to 2D
-        function project(p) {
-            // Rotate Y
-            let x = p.x * Math.cos(rotY) - p.z * Math.sin(rotY);
-            let z = p.x * Math.sin(rotY) + p.z * Math.cos(rotY);
-            let y = p.y;
-            
-            // Rotate X (limited)
-            let yy = y * Math.cos(rotX) - z * Math.sin(rotX);
-            let zz = y * Math.sin(rotX) + z * Math.cos(rotX);
-            
-            // Perspective
-            const focal = 800 * zoom;
-            const scale = focal / (focal + zz + 8);
-            
-            return {
-                x: width/2 + x * scale * 120,
-                y: height/2 + yy * scale * 120 - 80,
-                scale: scale
-            };
+
+        // 3D Math utility transforms
+        function rotateX(p, angle) {
+            let cos = Math.cos(angle), sin = Math.sin(angle);
+            return new Vec3(p.x, p.y * cos - p.z * sin, p.y * sin + p.z * cos);
         }
-        
-        // Draw thick line between two points
-        function drawLimb(p1, p2, thickness, color) {
-            const proj1 = project(p1);
-            const proj2 = project(p2);
-            
-            ctx.strokeStyle = color;
-            ctx.lineWidth = thickness * proj1.scale * 1.8;
-            ctx.lineCap = 'round';
-            ctx.shadowBlur = 8;
-            ctx.shadowColor = 'rgba(0,0,0,0.6)';
-            
-            ctx.beginPath();
-            ctx.moveTo(proj1.x, proj1.y);
-            ctx.lineTo(proj2.x, proj2.y);
-            ctx.stroke();
-            
-            ctx.shadowBlur = 0;
+
+        function rotateY(p, angle) {
+            let cos = Math.cos(angle), sin = Math.sin(angle);
+            return new Vec3(p.x * cos + p.z * sin, p.y, -p.x * sin + p.z * cos);
         }
-        
-        // Draw head
-        function drawHead() {
-            const headPos = project(joints.head);
-            const scale = headPos.scale * 55;
-            
-            // Head base
-            ctx.fillStyle = skinColor;
-            ctx.beginPath();
-            ctx.ellipse(headPos.x, headPos.y - 8, scale * 0.95, scale * 1.1, 0, 0, Math.PI * 2);
-            ctx.fill();
-            
-            // Hair
-            ctx.fillStyle = hairColor;
-            ctx.beginPath();
-            ctx.ellipse(headPos.x, headPos.y - 22, scale * 0.95, scale * 0.65, 0, 0, Math.PI * 2);
-            ctx.fill();
-            
-            // Glasses
-            ctx.strokeStyle = '#222';
-            ctx.lineWidth = scale * 0.12;
-            ctx.beginPath();
-            ctx.ellipse(headPos.x - scale*0.35, headPos.y - 8, scale*0.28, scale*0.25, 0, 0, Math.PI*2);
-            ctx.ellipse(headPos.x + scale*0.35, headPos.y - 8, scale*0.28, scale*0.25, 0, 0, Math.PI*2);
-            ctx.moveTo(headPos.x - scale*0.07, headPos.y - 8);
-            ctx.lineTo(headPos.x + scale*0.07, headPos.y - 8);
-            ctx.stroke();
-            
-            // Eyes
-            ctx.fillStyle = '#111';
-            ctx.beginPath();
-            ctx.ellipse(headPos.x - scale*0.32, headPos.y - 8, scale*0.08, scale*0.12, 0, 0, Math.PI*2);
-            ctx.ellipse(headPos.x + scale*0.32, headPos.y - 8, scale*0.08, scale*0.12, 0, 0, Math.PI*2);
-            ctx.fill();
-            
-            // Eye shine
-            ctx.fillStyle = 'white';
-            ctx.beginPath();
-            ctx.arc(headPos.x - scale*0.35, headPos.y - 12, scale*0.03, 0, Math.PI*2);
-            ctx.fill();
-            ctx.beginPath();
-            ctx.arc(headPos.x + scale*0.29, headPos.y - 12, scale*0.03, 0, Math.PI*2);
-            ctx.fill();
-            
-            // Mouth
-            ctx.strokeStyle = '#c26b5e';
-            ctx.lineWidth = scale * 0.08;
-            ctx.beginPath();
-            ctx.moveTo(headPos.x - scale*0.22, headPos.y + 18);
-            ctx.quadraticCurveTo(headPos.x, headPos.y + 22, headPos.x + scale*0.22, headPos.y + 18);
-            ctx.stroke();
+
+        function rotateZ(p, angle) {
+            let cos = Math.cos(angle), sin = Math.sin(angle);
+            return new Vec3(p.x * cos - p.y * sin, p.x * sin + p.y * cos, p.z);
         }
-        
-        // Draw torso
-        function drawTorso() {
-            const neck = project(joints.neck);
-            const hipCenter = project({x:0, y:0.4, z:0});
-            
-            // Shirt
-            ctx.fillStyle = shirtColor;
-            ctx.strokeStyle = '#333';
-            ctx.lineWidth = 6;
-            
-            const widthTop = 65 * neck.scale;
-            const widthBottom = 75 * hipCenter.scale;
-            
-            ctx.beginPath();
-            ctx.moveTo(neck.x - widthTop, neck.y);
-            ctx.lineTo(neck.x + widthTop, neck.y);
-            ctx.lineTo(hipCenter.x + widthBottom, hipCenter.y + 40);
-            ctx.lineTo(hipCenter.x - widthBottom, hipCenter.y + 40);
-            ctx.closePath();
-            ctx.fill();
-            ctx.stroke();
-            
-            // Backpack
-            const bp = project(joints.backpackTop);
-            ctx.fillStyle = backpackColor;
-            ctx.beginPath();
-            ctx.ellipse(bp.x, bp.y + 25, 38 * bp.scale, 55 * bp.scale, Math.PI / 6, 0, Math.PI * 2);
-            ctx.fill();
-        }
-        
-        function drawLegs() {
-            // Left leg
-            drawLimb(joints.hipL, joints.kneeL, 28, pantsColor);
-            drawLimb(joints.kneeL, joints.footL, 24, pantsColor);
-            
-            // Right leg
-            drawLimb(joints.hipR, joints.kneeR, 28, pantsColor);
-            drawLimb(joints.kneeR, joints.footR, 24, pantsColor);
-            
-            // Shoes
-            const footLProj = project(joints.footL);
-            const footRProj = project(joints.footR);
-            
-            ctx.fillStyle = shoeColor;
-            ctx.fillRect(footLProj.x - 22 * footLProj.scale, footLProj.y - 8, 44 * footLProj.scale, 18 * footLProj.scale);
-            ctx.fillRect(footRProj.x - 22 * footRProj.scale, footRProj.y - 8, 44 * footRProj.scale, 18 * footRProj.scale);
-        }
-        
-        function drawArms() {
-            // Left arm
-            drawLimb(joints.shoulderL, joints.elbowL, 22, shirtColor);
-            drawLimb(joints.elbowL, joints.handL, 18, skinColor);
-            
-            // Right arm
-            drawLimb(joints.shoulderR, joints.elbowR, 22, shirtColor);
-            drawLimb(joints.elbowR, joints.handR, 18, skinColor);
-            
-            // Hands
-            const handL = project(joints.handL);
-            const handR = project(joints.handR);
-            ctx.fillStyle = skinColor;
-            ctx.beginPath();
-            ctx.arc(handL.x, handL.y, 14 * handL.scale, 0, Math.PI*2);
-            ctx.fill();
-            ctx.beginPath();
-            ctx.arc(handR.x, handR.y, 14 * handR.scale, 0, Math.PI*2);
-            ctx.fill();
-        }
-        
-        function updateJoints() {
-            const t = time * 0.08;
-            breath = Math.sin(time * 0.003) * 0.04;
-            
-            // Base pose
-            joints.neck.y = -1.2 + breath;
-            joints.head.y = -1.8 + breath;
-            
-            if (currentMode === 'idle') {
-                armSwing = Math.sin(t * 1.2) * 0.15;
-                legSwing = Math.sin(t * 1.1) * 0.08;
+
+        // Forward Kinematics solver
+        function updateSkeletalTransforms() {
+            function computeJoint(joint) {
+                if (!joint) return;
+                let localPos = new Vec3(joint.offset.x, joint.offset.y, joint.offset.z);
                 
-                joints.elbowL.x = -0.65 + Math.sin(t * 1.5) * 0.1;
-                joints.elbowR.x = 0.65 - Math.sin(t * 1.5) * 0.1;
-                
-                joints.handL.y = 0.1 + Math.sin(t * 1.8) * 0.15;
-                joints.handR.y = 0.1 - Math.sin(t * 1.8) * 0.15;
-            } 
-            else if (currentMode === 'run') {
-                armSwing = Math.sin(t * 6) * 1.4;
-                legSwing = Math.sin(t * 6) * 1.6;
-                
-                joints.elbowL.x = -0.4 + Math.sin(t * 6) * 0.6;
-                joints.elbowR.x = 0.4 - Math.sin(t * 6) * 0.6;
-                
-                joints.handL.y = -0.4 + Math.cos(t * 6) * 0.6;
-                joints.handR.y = -0.4 - Math.cos(t * 6) * 0.6;
-                
-                joints.kneeL.y = 1.1 + Math.sin(t * 6 + 1) * 0.8;
-                joints.kneeR.y = 1.1 + Math.sin(t * 6) * 0.8;
-            } 
-            else if (currentMode === 'wave') {
-                waveAngle = Math.sin(time * 0.012) * 1.8 + 0.6;
-                
-                joints.elbowR.x = 0.9;
-                joints.elbowR.y = -0.8;
-                joints.handR.x = 1.1;
-                joints.handR.y = -1.4 + Math.sin(time * 0.025) * 0.6;
-            } 
-            else if (currentMode === 'heart') {
-                heartPhase = (Math.sin(time * 0.008) + 1) * 0.5;
-                
-                // Left hand
-                joints.handL.x = -0.4 + Math.sin(heartPhase * Math.PI) * 0.6;
-                joints.handL.y = 0.6 - heartPhase * 1.2;
-                
-                // Right hand
-                joints.handR.x = 0.4 - Math.sin(heartPhase * Math.PI) * 0.6;
-                joints.handR.y = 0.6 - heartPhase * 1.2;
+                // If there's a parent, transform relative offset into parent space using parent rotations
+                if (joint.parent) {
+                    let p = joint.parent;
+                    // Apply parent local space sequencing
+                    localPos = rotateZ(localPos, p.rot.z);
+                    localPos = rotateX(localPos, p.rot.x);
+                    localPos = rotateY(localPos, p.rot.y);
+                    joint.pos = p.pos.add(localPos);
+                } else {
+                    joint.pos = localPos;
+                }
+
+                // Process children down the chain
+                for (let key in joints) {
+                    if (joints[key].parent === joint) {
+                        computeJoint(joints[key]);
+                    }
+                }
             }
-            
-            // Leg animation common
-            if (currentMode !== 'wave') {
-                joints.kneeL.x = -0.3 + Math.sin(legSwing) * 0.3;
-                joints.kneeR.x = 0.3 - Math.sin(legSwing) * 0.3;
-                
-                joints.footL.y = 1.9 + Math.abs(Math.sin(legSwing * 1.3)) * 0.3;
-                joints.footR.y = 1.9 + Math.abs(Math.sin(legSwing * 1.3 + 2)) * 0.3;
-            }
+            computeJoint(joints.root);
         }
-        
-        function render() {
-            ctx.save();
-            ctx.clearRect(0, 0, width, height);
-            
-            // Soft background gradient
-            const grad = ctx.createLinearGradient(0, 0, 0, height);
-            grad.addColorStop(0, '#0f172a');
-            grad.addColorStop(1, '#1e2937');
-            ctx.fillStyle = grad;
-            ctx.fillRect(0, 0, width, height);
-            
-            // Floor
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.7)';
-            ctx.fillRect(0, height * 0.65, width, height);
-            
-            updateJoints();
-            
-            // Draw order: legs -> torso -> arms -> head
-            drawLegs();
-            drawTorso();
-            drawArms();
-            drawHead();
-            
-            // Subtle shadow under feet
-            const footCenterX = (project(joints.footL).x + project(joints.footR).x) / 2;
-            ctx.fillStyle = 'rgba(0,0,0,0.3)';
-            ctx.beginPath();
-            ctx.ellipse(footCenterX, height * 0.78, 85, 18, 0, 0, Math.PI * 2);
-            ctx.fill();
-            
-            ctx.restore();
-        }
-        
-        function animate() {
-            time += 16;
-            render();
-            requestAnimationFrame(animate);
-        }
-        
-        // Mouse controls
-        canvas.addEventListener('mousedown', e => {
-            isDragging = true;
-            prevMouseX = e.clientX;
-            prevMouseY = e.clientY;
-        });
-        
-        window.addEventListener('mouseup', () => isDragging = false);
-        
-        window.addEventListener('mousemove', e => {
-            if (!isDragging) return;
-            
-            const dx = e.clientX - prevMouseX;
-            const dy = e.clientY - prevMouseY;
-            
-            rotY += dx * 0.006;
-            rotX += dy * 0.006;
-            rotX = Math.max(-0.8, Math.min(0.8, rotX));
-            
-            prevMouseX = e.clientX;
-            prevMouseY = e.clientY;
-        });
-        
-        // Zoom with wheel
-        canvas.addEventListener('wheel', e => {
-            zoom += e.deltaY * -0.0015;
-            zoom = Math.max(0.8, Math.min(3.5, zoom));
-            e.preventDefault();
-        });
-        
-        // Button controls
-        function setMode(mode) {
-            currentMode = mode;
-            
-            document.querySelectorAll('button').forEach(btn => {
-                btn.classList.remove('active');
-                if (btn.id === `btn-${mode}`) btn.classList.add('active');
+
+        // Procedural Primitive generators appending geometry to render stack
+        function addCuboid(center, size, color, jointRef = joints.root, rotationOffset = new Vec3()) {
+            let hx = size.x / 2, hy = size.y / 2, hz = size.z / 2;
+            let localVertices = [
+                new Vec3(-hx, -hy, -hz), new Vec3(hx, -hy, -hz), new Vec3(hx, hy, -hz), new Vec3(-hx, hy, -hz),
+                new Vec3(-hx, -hy, hz),  new Vec3(hx, -hy, hz),  new Vec3(hx, hy, hz),  new Vec3(-hx, hy, hz)
+            ];
+
+            let transformed = localVertices.map(v => {
+                let vr = rotateZ(v, rotationOffset.z);
+                vr = rotateX(vr, rotationOffset.x);
+                vr = rotateY(vr, rotationOffset.y);
+                return vr.add(center);
+            });
+
+            const faceIndices = [
+                { idx: [0, 1, 2, 3], normal: new Vec3(0, 0, -1) }, // Front
+                { idx: [1, 5, 6, 2], normal: new Vec3(1, 0, 0) },  // Right
+                { idx: [5, 4, 7, 6], normal: new Vec3(0, 0, 1) },  // Back
+                { idx: [4, 0, 3, 7], normal: new Vec3(-1, 0, 0) }, // Left
+                { idx: [3, 2, 6, 7], normal: new Vec3(0, 1, 0) },  // Top
+                { idx: [4, 5, 1, 0], normal: new Vec3(0, -1, 0) }  // Bottom
+            ];
+
+            faceIndices.forEach(f => {
+                polygons.push({
+                    localVertices: f.idx.map(i => transformed[i]),
+                    joint: jointRef,
+                    color: color,
+                    baseNormal: f.normal
+                });
             });
         }
+
+        // Unique procedural primitives mapping detailed features
+        function buildCharacterGeometry() {
+            polygons = [];
+
+            // Torso/Shirt sections
+            addCuboid(new Vec3(0, 0.6, 0), new Vec3(1.3, 1.2, 0.7), Palette.shirt, joints.chest);
+            addCuboid(new Vec3(0, 0.5, 0), new Vec3(1.2, 1.1, 0.65), Palette.shirt, joints.spine);
+            addCuboid(new Vec3(0, 0.1, 0), new Vec3(1.25, 0.4, 0.68), Palette.pants, joints.pelvis); // Belt line area
+
+            // Detailed Facial Architecture & Head Profile
+            addCuboid(new Vec3(0, 0.3, 0), new Vec3(0.65, 0.75, 0.62), Palette.skin, joints.head); // Main Face
+            addCuboid(new Vec3(0, 0.62, 0.05), new Vec3(0.68, 0.18, 0.66), Palette.hair, joints.head); // Top Textured Hair
+            addCuboid(new Vec3(0, 0.45, -0.32), new Vec3(0.66, 0.2, 0.05), Palette.hair, joints.head); // Distinct Front Hairline
+            
+            // Sharp South Asian Jawline / Chin definitions
+            addCuboid(new Vec3(0, 0.02, 0.05), new Vec3(0.55, 0.15, 0.5), Palette.skinShadow, joints.head);
+            addCuboid(new Vec3(0, 0.22, 0.32), new Vec3(0.12, 0.16, 0.12), Palette.skin, joints.head); // Nose Structure
+            addCuboid(new Vec3(0, 0.08, 0.31), new Vec3(0.2, 0.04, 0.04), Palette.hair, joints.head); // Mustache Profile
+
+            // Glassmorphic thin frame glasses feature
+            addCuboid(new Vec3(0, 0.32, 0.32), new Vec3(0.55, 0.16, 0.04), Palette.glassesFrame, joints.head);
+            addCuboid(new Vec3(-0.16, 0.32, 0.33), new Vec3(0.18, 0.12, 0.01), Palette.glasses, joints.head);
+            addCuboid(new Vec3(0.16, 0.32, 0.33), new Vec3(0.18, 0.12, 0.01), Palette.glasses, joints.head);
+
+            // Neck
+            addCuboid(new Vec3(0, 0, 0), new Vec3(0.35, 0.5, 0.35), Palette.skin, joints.neck);
+
+            // Arms (Olive shirt upper sleeves, skin lower arms)
+            addCuboid(new Vec3(0, -0.4, 0), new Vec3(0.38, 0.9, 0.38), Palette.shirt, joints.l_shoulder);
+            addCuboid(new Vec3(0, -0.4, 0), new Vec3(0.38, 0.9, 0.38), Palette.shirt, joints.r_shoulder);
+            addCuboid(new Vec3(0, -0.3, 0), new Vec3(0.32, 0.8, 0.32), Palette.skin, joints.l_elbow);
+            addCuboid(new Vec3(0, -0.3, 0), new Vec3(0.32, 0.8, 0.32), Palette.skin, joints.r_elbow);
+            
+            // Hands
+            addCuboid(new Vec3(0, -0.1, 0), new Vec3(0.25, 0.3, 0.25), Palette.skin, joints.l_hand);
+            addCuboid(new Vec3(0, -0.1, 0), new Vec3(0.25, 0.3, 0.25), Palette.skin, joints.r_hand);
+
+            // Tapered Cargo Legs & Pockets
+            addCuboid(new Vec3(0, -0.6, 0), new Vec3(0.46, 1.3, 0.46), Palette.pants, joints.l_hip);
+            addCuboid(new Vec3(0, -0.6, 0), new Vec3(0.46, 1.3, 0.46), Palette.pants, joints.r_hip);
+            // Outer Cargo pockets
+            addCuboid(new Vec3(-0.25, -0.6, 0), new Vec3(0.08, 0.35, 0.3), Palette.pantsDark, joints.l_hip);
+            addCuboid(new Vec3(0.25, -0.6, 0), new Vec3(0.08, 0.35, 0.3), Palette.pantsDark, joints.r_hip);
+
+            addCuboid(new Vec3(0, -0.6, 0), new Vec3(0.4, 1.2, 0.4), Palette.pants, joints.l_knee);
+            addCuboid(new Vec3(0, -0.6, 0), new Vec3(0.4, 1.2, 0.4), Palette.pants, joints.r_knee);
+
+            // Leather Boots
+            addCuboid(new Vec3(0, -0.2, 0.1), new Vec3(0.42, 0.5, 0.6), Palette.boots, joints.l_ankle);
+            addCuboid(new Vec3(0, -0.2, 0.1), new Vec3(0.42, 0.5, 0.6), Palette.boots, joints.r_ankle);
+
+            // Canvas/Leather Utility Backpack (Reference image 1/2 feature asset)
+            addCuboid(new Vec3(0, 0.5, -0.48), new Vec3(0.9, 1.1, 0.35), Palette.backpack, joints.chest);
+            addCuboid(new Vec3(-0.4, 0.5, -0.1), new Vec3(0.12, 0.9, 0.4), Palette.boots, joints.chest); // Straps
+            addCuboid(new Vec3(0.4, 0.5, -0.1), new Vec3(0.12, 0.9, 0.4), Palette.boots, joints.chest);
+        }
+
+        // Animation Engine Matrix State Machine
+        function animate() {
+            animTime += 0.04;
+
+            // Reset matrix states safely
+            for (let k in joints) {
+                joints[k].rot = new Vec3(0, 0, 0);
+                joints[k].offset.y = joints[k].offset.y; // Maintain basic configuration lengths
+            }
+            joints.root.pos = new Vec3(0, -0.5, 0);
+
+            switch (currentAnimation) {
+                case 'Idle':
+                    // Subtle organic breathing cycle shifts
+                    let breathe = Math.sin(animTime * 1.5) * 0.03;
+                    joints.chest.rot.x = breathe;
+                    joints.spine.rot.x = breathe * 0.5;
+                    joints.l_shoulder.rot.x = Math.sin(animTime * 0.8) * 0.05;
+                    joints.r_shoulder.rot.x = -Math.sin(animTime * 0.8) * 0.05;
+                    joints.head.rot.y = Math.sin(animTime * 0.4) * 0.08;
+                    break;
+
+                case 'Running':
+                    let runCycle = animTime * 3.5;
+                    // Primary alternating leg hip flexions
+                    joints.l_hip.rot.x = Math.sin(runCycle) * 0.6;
+                    joints.l_knee.rot.x = (Math.cos(runCycle) * 0.5) - 0.5; // Single direction hinge bend
+                    joints.r_hip.rot.x = -Math.sin(runCycle) * 0.6;
+                    joints.r_knee.rot.x = (-Math.cos(runCycle) * 0.5) - 0.5;
+
+                    // Opposing arm swings matching stride cadence
+                    joints.l_shoulder.rot.x = -Math.sin(runCycle) * 0.7;
+                    joints.l_shoulder.rot.z = -0.1;
+                    joints.l_elbow.rot.x = -0.6 + Math.sin(runCycle) * 0.3;
+                    
+                    joints.r_shoulder.rot.x = Math.sin(runCycle) * 0.7;
+                    joints.r_shoulder.rot.z = 0.1;
+                    joints.r_elbow.rot.x = -0.6 - Math.sin(runCycle) * 0.3;
+
+                    // Center of mass bobbing logic
+                    joints.root.pos.y = -0.5 + Math.abs(Math.sin(runCycle * 2)) * 0.18;
+                    joints.chest.rot.y = Math.sin(runCycle) * 0.15;
+                    break;
+
+                case 'Saying Hi':
+                    // Natural stance with right arm up waving tracking camera space
+                    joints.r_shoulder.rot.z = 2.4 + Math.sin(animTime * 4) * 0.15;
+                    joints.r_shoulder.rot.x = 0.2;
+                    joints.r_elbow.rot.z = 0.4;
+                    
+                    // Left side dampening to idle
+                    joints.l_shoulder.rot.x = Math.sin(animTime * 0.5) * 0.05;
+                    joints.chest.rot.x = Math.sin(animTime * 1.2) * 0.02;
+                    break;
+
+                case 'Love Sign':
+                    // Bringing hands together dynamically tracking torso center
+                    joints.l_shoulder.rot.z = 0.6;
+                    joints.l_shoulder.rot.x = 0.5;
+                    joints.l_elbow.rot.z = 0.9;
+                    joints.l_elbow.rot.x = -0.4;
+
+                    joints.r_shoulder.rot.z = -0.6;
+                    joints.r_shoulder.rot.x = 0.5;
+                    joints.r_elbow.rot.z = -0.9;
+                    joints.r_elbow.rot.x = -0.4;
+
+                    // Subtle chest expansion/pulsing accent
+                    let pulse = Math.sin(animTime * 2.5) * 0.02;
+                    joints.chest.rot.x = pulse;
+                    break;
+            }
+
+            // Apply matrix system changes
+            updateSkeletalTransforms();
+        }
+
+        // Project and Render Stage
+        function render() {
+            ctx.clearRect(0, 0, width, height);
+
+            // Interpolate tracking inputs for smooth camera transitions
+            cameraAngleX += (targetAngleX - cameraAngleX) * 0.12;
+            cameraAngleY += (targetAngleY - cameraAngleY) * 0.12;
+
+            let projectedPolys = [];
+
+            // Project each face geometry element
+            polygons.forEach(poly => {
+                // Resolve vertex pipeline coordinates via tracking bone positions
+                let worldVertices = poly.localVertices.map(v => {
+                    // Local orientation relative to base hierarchy
+                    let vr = rotateZ(v, poly.joint.rot.z);
+                    vr = rotateX(vr, poly.joint.rot.x);
+                    vr = rotateY(vr, poly.joint.rot.y);
+                    // Translate outward to true skeletal joint space
+                    return vr.add(poly.joint.pos);
+                });
+
+                // Calculate global scene surface normal
+                let v0 = worldVertices[0], v1 = worldVertices[1], v2 = worldVertices[2];
+                let cbX = v2.x - v1.x, cbY = v2.y - v1.y, cbZ = v2.z - v1.z;
+                let abX = v0.x - v1.x, abY = v0.y - v1.y, abZ = v0.z - v1.z;
+                // Cross Product
+                let nx = cbY * abZ - cbZ * abY;
+                let ny = cbZ * abX - cbX * abZ;
+                let nz = cbX * abY - cbY * abX;
+                let len = Math.sqrt(nx*nx + ny*ny + nz*nz);
+                let normal = new Vec3(nx/len, ny/len, nz/len);
+
+                // Apply Camera orbit matrices
+                let camVertices = worldVertices.map(v => {
+                    let r = rotateY(v, cameraAngleX);
+                    return rotateX(r, cameraAngleY);
+                });
+
+                // Compute average depth Z index for painter's sort algorithm
+                let avgZ = 0;
+                camVertices.forEach(v => avgZ += v.z);
+                avgZ /= camVertices.length;
+
+                // Simple flat directional light vector from top-right-front camera profile
+                let lightDir = new Vec3(0.5, 0.7, 0.5);
+                let dot = normal.x * lightDir.x + normal.y * lightDir.y + normal.z * lightDir.z;
+                let intensity = Math.max(0.4, Math.min(1.0, (dot + 1) / 2));
+
+                projectedPolys.push({
+                    vertices: camVertices,
+                    depth: avgZ,
+                    color: poly.color,
+                    intensity: intensity
+                });
+            });
+
+            // Sorting engine step (Painter's Algorithm to solve occlusion depth map)
+            projectedPolys.sort((a, b) => b.depth - a.depth);
+
+            // Rasterization pipeline loop
+            projectedPolys.forEach(p => {
+                ctx.beginPath();
+                p.vertices.forEach((v, i) => {
+                    // Perspective projection formulas mapping screen coordinates
+                    let distance = 8;
+                    let scale = zoom * (distance / (distance + v.z));
+                    let screenX = width / 2 + v.x * scale * 40;
+                    let screenY = height / 2 - v.y * scale * 40; // Flip Y for traditional visual space
+
+                    if (i === 0) ctx.moveTo(screenX, screenY);
+                    else ctx.lineTo(screenX, screenY);
+                });
+                ctx.closePath();
+
+                // Mix shading with base palette
+                ctx.fillStyle = shadeColor(p.color, p.intensity);
+                ctx.fill();
+                
+                // Fine outline stroke to resolve vector aesthetic wire profiles perfectly
+                ctx.strokeStyle = rgbaBlend(p.color, 0.15);
+                ctx.lineWidth = 0.5;
+                ctx.stroke();
+            });
+        }
+
+        // Color manipulation utilities for native procedural rendering
+        function shadeColor(color, percent) {
+            if (color.startsWith('rgba')) return color; // Skip shading transparent panes
+            let f = parseInt(color.slice(1), 16),
+                t = percent < 1 ? 0 : 255,
+                p = percent < 1 ? 1 - percent : percent - 1,
+                R = f >> 16, G = f >> 8 & 0x00FF, B = f & 0x0000FF;
+            return "#" + (0x1000000 + (Math.round((t - R) * p) + R) * 0x10000 + (Math.round((t - G) * p) + G) * 0x100 + (Math.round((t - B) * p) + B)).toString(16).slice(1);
+        }
+
+        function rgbaBlend(hex, alpha) {
+            if (hex.startsWith('rgba')) return hex;
+            let c = parseInt(hex.slice(1), 16);
+            let r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+            return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        }
+
+        // Master Frame Loop Execution
+        function frame() {
+            animate();
+            render();
+            requestAnimationFrame(frame);
+        }
+
+        // Initialize Scene data structures
+        buildCharacterGeometry();
+        frame();
+
+        // Interactive Camera Drag handlers
+        const container = document.getElementById('canvas-container');
         
-        document.getElementById('btn-idle').addEventListener('click', () => setMode('idle'));
-        document.getElementById('btn-run').addEventListener('click', () => setMode('run'));
-        document.getElementById('btn-wave').addEventListener('click', () => setMode('wave'));
-        document.getElementById('btn-heart').addEventListener('click', () => setMode('heart'));
-        
-        // Keyboard shortcuts
-        document.addEventListener('keydown', e => {
-            if (e.key === '1') setMode('idle');
-            if (e.key === '2') setMode('run');
-            if (e.key === '3') setMode('wave');
-            if (e.key === '4') setMode('heart');
-        });
-        
-        // Touch support
-        let lastTouchX = 0;
-        canvas.addEventListener('touchstart', e => {
+        container.addEventListener('mousedown', (e) => {
             isDragging = true;
-            lastTouchX = e.touches[0].clientX;
+            previousMousePosition = { x: e.clientX, y: e.clientY };
         });
-        
-        canvas.addEventListener('touchmove', e => {
+
+        window.addEventListener('mousemove', (e) => {
             if (!isDragging) return;
-            const dx = e.touches[0].clientX - lastTouchX;
-            rotY += dx * 0.008;
-            lastTouchX = e.touches[0].clientX;
-            e.preventDefault();
+            let deltaX = e.clientX - previousMousePosition.x;
+            let deltaY = e.clientY - previousMousePosition.y;
+
+            targetAngleX += deltaX * 0.007;
+            targetAngleY = Math.max(-0.5, Math.min(0.5, targetAngleY + deltaY * 0.007)); // Clamp pitch
+
+            previousMousePosition = { x: e.clientX, y: e.clientY };
         });
-        
-        canvas.addEventListener('touchend', () => isDragging = false);
-        
-        // Start
-        animate();
-        
-        // Welcome message
-        console.log('%c3D Character loaded successfully! ✨\nDrag to rotate, scroll to zoom.', 'color:#22c55e; font-family:monospace');
+
+        window.addEventListener('mouseup', () => isDragging = false);
+
+        // Touch support for mobile UI mechanics
+        container.addEventListener('touchstart', (e) => {
+            isDragging = true;
+            previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        });
+
+        window.addEventListener('touchmove', (e) => {
+            if (!isDragging) return;
+            let deltaX = e.touches[0].clientX - previousMousePosition.x;
+            let deltaY = e.touches[0].clientY - previousMousePosition.y;
+
+            targetAngleX += deltaX * 0.007;
+            targetAngleY = Math.max(-0.5, Math.min(0.5, targetAngleY + deltaY * 0.007));
+
+            previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        });
+
+        window.addEventListener('touchend', () => isDragging = false);
+
+        // UI button interaction mechanics
+        function setAnimation(type) {
+            currentAnimation = type;
+            document.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+            event.target.classList.add('active');
+        }
     </script>
 </body>
 </html>
