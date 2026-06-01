@@ -3,15 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Procedural 3D Character Engine</title>
+    <title>Procedural 3D Character Viewer</title>
     <style>
         :root {
-            --bg-grad-start: #141e30;
-            --bg-grad-end: #243b55;
-            --glass-bg: rgba(255, 255, 255, 0.07);
-            --glass-border: rgba(255, 255, 255, 0.15);
-            --glass-text: #f0f4f8;
-            --active-color: #4ed9a8;
+            --glass-bg: rgba(255, 255, 255, 0.1);
+            --glass-border: rgba(255, 255, 255, 0.2);
+            --glow: #87a96b;
         }
 
         * {
@@ -21,38 +18,38 @@
             user-select: none;
         }
 
-        body, html {
-            width: 100%;
-            height: 100%;
+        body {
+            background: linear-gradient(135deg, #1e2022, #0f1011);
+            color: #fff;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
             overflow: hidden;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background: linear-gradient(135deg, var(--bg-grad-start), var(--bg-grad-end));
-            color: var(--glass-text);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
         }
 
         #canvas-container {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            cursor: grab;
-        }
-
-        #canvas-container:active {
-            cursor: grabbing;
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
 
         canvas {
-            display: block;
+            background: radial-gradient(circle, #2a2d32 0%, #111315 100%);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
             width: 100%;
             height: 100%;
         }
 
-        /* Glassmorphic UI Dashboard */
+        /* Glassmorphic UI Overlay */
         .ui-panel {
             position: absolute;
-            bottom: 30px;
+            bottom: 40px;
             left: 50%;
             transform: translateX(-50%);
             background: var(--glass-bg);
@@ -63,7 +60,7 @@
             padding: 12px 24px;
             display: flex;
             gap: 15px;
-            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
             z-index: 10;
             transition: all 0.3s ease;
         }
@@ -71,34 +68,29 @@
         .btn {
             background: rgba(255, 255, 255, 0.05);
             border: 1px solid var(--glass-border);
-            color: var(--glass-text);
+            color: #ccc;
             padding: 10px 20px;
-            font-size: 14px;
-            font-weight: 600;
             border-radius: 12px;
             cursor: pointer;
-            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            font-weight: 600;
+            font-size: 14px;
+            letter-spacing: 0.5px;
+            transition: all 0.2s ease;
             outline: none;
-            display: flex;
-            align-items: center;
-            justify-content: center;
         }
 
         .btn:hover {
             background: rgba(255, 255, 255, 0.15);
-            border-color: rgba(255, 255, 255, 0.3);
+            color: #fff;
+            border-color: var(--glow);
             transform: translateY(-2px);
         }
 
-        .btn:active {
-            transform: translateY(0);
-        }
-
         .btn.active {
-            background: linear-gradient(135deg, rgba(78, 217, 168, 0.2), rgba(78, 217, 168, 0.4));
-            border-color: var(--active-color);
-            color: #fff;
-            box-shadow: 0 0 15px rgba(78, 217, 168, 0.3);
+            background: var(--glow);
+            color: #111315;
+            border-color: var(--glow);
+            box-shadow: 0 0 15px rgba(135, 169, 107, 0.6);
         }
 
         .instructions {
@@ -109,519 +101,340 @@
             backdrop-filter: blur(8px);
             border: 1px solid var(--glass-border);
             padding: 12px 18px;
-            border-radius: 12px;
-            pointer-events: none;
+            border-radius: 10px;
             font-size: 12px;
-            letter-spacing: 0.5px;
+            color: #aaa;
+            pointer-events: none;
             line-height: 1.5;
         }
 
-        .instructions h3 {
-            font-size: 14px;
-            margin-bottom: 4px;
-            color: var(--active-color);
-        }
-
-        @media (max-width: 600px) {
-            .ui-panel {
-                flex-wrap: wrap;
-                width: 90%;
-                justify-content: center;
-                bottom: 15px;
-            }
-            .btn {
-                flex: 1 1 40%;
-                padding: 8px 12px;
-                font-size: 12px;
-            }
+        .instructions strong {
+            color: #fff;
         }
     </style>
 </head>
 <body>
 
     <div id="canvas-container">
+        <div class="instructions">
+            <strong>Controls:</strong><br>
+            • Click & Drag mouse to Rotate Camera<br>
+            • Use buttons below to change actions
+        </div>
+
         <canvas id="renderCanvas"></canvas>
-    </div>
 
-    <div class="instructions">
-        <h3>CONTROLS</h3>
-        <p>• Left Click + Drag to Orbit Camera</p>
-        <p>• Use dashboard below to shift cycles</p>
-    </div>
-
-    <div class="ui-panel">
-        <button class="btn active" onclick="setAnimation('Idle')">Idle</button>
-        <button class="btn" onclick="setAnimation('Running')">Running</button>
-        <button class="btn" onclick="setAnimation('Saying Hi')">Saying Hi</button>
-        <button class="btn" onclick="setAnimation('Love Sign')">Love Sign</button>
+        <div class="ui-panel">
+            <button class="btn active" onclick="setAnimation('Idle', this)">Idle</button>
+            <button class="btn" onclick="setAnimation('Running', this)">Running</button>
+            <button class="btn" onclick="setAnimation('Saying Hi', this)">Saying Hi</button>
+            <button class="btn" onclick="setAnimation('Love Sign', this)">Love Sign</button>
+        </div>
     </div>
 
     <script>
-        /**
-         * PROCEDURAL ENGINE MODEL SPECIFICATION:
-         * South Asian male, sharp well-defined jawline, short textured dark hair with distinct hairline,
-         * rectangular clear-lens thin glasses, neat stubble mustache profile, athletic lean build.
-         * Attire: Olive-green utility button-down shirt, brown tapered cargo pants, dark brown leather boots.
-         */
-
         const canvas = document.getElementById('renderCanvas');
         const ctx = canvas.getContext('2d');
-        let width, height;
 
-        // Camera / Interaction state
-        let cameraAngleX = 0.2; // Radian rotation around Y axis
-        let cameraAngleY = 0.1; // Radian rotation around X axis
-        let targetAngleX = 0.3;
-        let targetAngleY = 0.0;
-        let zoom = 14.5;
+        // Handle sizing
+        function resizeCanvas() {
+            canvas.width = window.innerWidth * window.devicePixelRatio;
+            canvas.height = window.innerHeight * window.devicePixelRatio;
+            ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Interaction state
+        let cameraYaw = 0.3; // Angle around Y axis
+        let cameraPitch = 0.1; // Angle around X axis
         let isDragging = false;
         let previousMousePosition = { x: 0, y: 0 };
         let currentAnimation = 'Idle';
         let animTime = 0;
 
-        // Colors Palette mapping procedural assets
-        const Palette = {
-            skin: '#c69271',
-            skinShadow: '#ab7858',
-            hair: '#1a1818',
-            shirt: '#556b2f', // Olive green
-            shirtDark: '#415224',
-            pants: '#4a3321', // Dark brown cargo
-            pantsDark: '#362417',
-            boots: '#2b1a0e',
-            glasses: 'rgba(255, 255, 255, 0.7)',
-            glassesFrame: '#2c3e50',
-            backpack: '#3d4d23'
-        };
-
-        // Standard Vector3 Math
-        class Vec3 {
-            constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
-            add(v) { return new Vec3(this.x + v.x, this.y + v.y, this.z + v.z); }
-        }
-
-        // Structure definitions for hierarchical skeleton nodes
-        class Joint {
-            constructor(name, parent = null, offset = new Vec3()) {
-                this.name = name;
-                this.parent = parent;
-                this.offset = offset; // Offset relative to parent
-                this.pos = new Vec3();  // Absolute world space coordinate
-                this.rot = new Vec3();  // Local rotations (X, Y, Z)
-            }
-        }
-
-        // Initialize Skeleton Hierarchy
-        const joints = {};
-        joints.root = new Joint('root', null, new Vec3(0, 0, 0));
-        joints.pelvis = new Joint('pelvis', joints.root, new Vec3(0, 0, 0));
-        joints.spine = new Joint('spine', joints.pelvis, new Vec3(0, 1.2, 0));
-        joints.chest = new Joint('chest', joints.spine, new Vec3(0, 1.2, 0));
-        joints.neck = new Joint('neck', joints.chest, new Vec3(0, 0.6, 0));
-        joints.head = new Joint('head', joints.neck, new Vec3(0, 0.4, 0));
-
-        // Left Arm
-        joints.l_shoulder = new Joint('l_shoulder', joints.chest, new Vec3(-0.9, 0.4, 0));
-        joints.l_elbow = new Joint('l_elbow', joints.l_shoulder, new Vec3(-0.8, -0.8, 0));
-        joints.l_hand = new Joint('l_hand', joints.l_elbow, new Vec3(-0.7, -0.6, 0));
-
-        // Right Arm
-        joints.r_shoulder = new Joint('r_shoulder', joints.chest, new Vec3(0.9, 0.4, 0));
-        joints.r_elbow = new Joint('r_elbow', joints.r_shoulder, new Vec3(0.8, -0.8, 0));
-        joints.r_hand = new Joint('r_hand', joints.r_elbow, new Vec3(0.7, -0.6, 0));
-
-        // Left Leg
-        joints.l_hip = new Joint('l_hip', joints.pelvis, new Vec3(-0.45, -0.2, 0));
-        joints.l_knee = new Joint('l_knee', joints.l_hip, new Vec3(0, -1.3, 0.05));
-        joints.l_ankle = new Joint('l_ankle', joints.l_knee, new Vec3(0, -1.3, -0.05));
-
-        // Right Leg
-        joints.r_hip = new Joint('r_hip', joints.pelvis, new Vec3(0.45, -0.2, 0));
-        joints.r_knee = new Joint('r_knee', joints.r_hip, new Vec3(0, -1.3, 0.05));
-        joints.r_ankle = new Joint('r_ankle', joints.r_knee, new Vec3(0, -1.3, -0.05));
-
-        // Mesh Generation structures
-        let polygons = [];
-
-        function resize() {
-            width = canvas.width = window.innerWidth;
-            height = canvas.height = window.innerHeight;
-        }
-        window.addEventListener('resize', resize);
-        resize();
-
-        // 3D Math utility transforms
-        function rotateX(p, angle) {
-            let cos = Math.cos(angle), sin = Math.sin(angle);
-            return new Vec3(p.x, p.y * cos - p.z * sin, p.y * sin + p.z * cos);
-        }
-
-        function rotateY(p, angle) {
-            let cos = Math.cos(angle), sin = Math.sin(angle);
-            return new Vec3(p.x * cos + p.z * sin, p.y, -p.x * sin + p.z * cos);
-        }
-
-        function rotateZ(p, angle) {
-            let cos = Math.cos(angle), sin = Math.sin(angle);
-            return new Vec3(p.x * cos - p.y * sin, p.x * sin + p.y * cos, p.z);
-        }
-
-        // Forward Kinematics solver
-        function updateSkeletalTransforms() {
-            function computeJoint(joint) {
-                if (!joint) return;
-                let localPos = new Vec3(joint.offset.x, joint.offset.y, joint.offset.z);
-                
-                // If there's a parent, transform relative offset into parent space using parent rotations
-                if (joint.parent) {
-                    let p = joint.parent;
-                    // Apply parent local space sequencing
-                    localPos = rotateZ(localPos, p.rot.z);
-                    localPos = rotateX(localPos, p.rot.x);
-                    localPos = rotateY(localPos, p.rot.y);
-                    joint.pos = p.pos.add(localPos);
-                } else {
-                    joint.pos = localPos;
-                }
-
-                // Process children down the chain
-                for (let key in joints) {
-                    if (joints[key].parent === joint) {
-                        computeJoint(joints[key]);
-                    }
-                }
-            }
-            computeJoint(joints.root);
-        }
-
-        // Procedural Primitive generators appending geometry to render stack
-        function addCuboid(center, size, color, jointRef = joints.root, rotationOffset = new Vec3()) {
-            let hx = size.x / 2, hy = size.y / 2, hz = size.z / 2;
-            let localVertices = [
-                new Vec3(-hx, -hy, -hz), new Vec3(hx, -hy, -hz), new Vec3(hx, hy, -hz), new Vec3(-hx, hy, -hz),
-                new Vec3(-hx, -hy, hz),  new Vec3(hx, -hy, hz),  new Vec3(hx, hy, hz),  new Vec3(-hx, hy, hz)
-            ];
-
-            let transformed = localVertices.map(v => {
-                let vr = rotateZ(v, rotationOffset.z);
-                vr = rotateX(vr, rotationOffset.x);
-                vr = rotateY(vr, rotationOffset.y);
-                return vr.add(center);
-            });
-
-            const faceIndices = [
-                { idx: [0, 1, 2, 3], normal: new Vec3(0, 0, -1) }, // Front
-                { idx: [1, 5, 6, 2], normal: new Vec3(1, 0, 0) },  // Right
-                { idx: [5, 4, 7, 6], normal: new Vec3(0, 0, 1) },  // Back
-                { idx: [4, 0, 3, 7], normal: new Vec3(-1, 0, 0) }, // Left
-                { idx: [3, 2, 6, 7], normal: new Vec3(0, 1, 0) },  // Top
-                { idx: [4, 5, 1, 0], normal: new Vec3(0, -1, 0) }  // Bottom
-            ];
-
-            faceIndices.forEach(f => {
-                polygons.push({
-                    localVertices: f.idx.map(i => transformed[i]),
-                    joint: jointRef,
-                    color: color,
-                    baseNormal: f.normal
-                });
-            });
-        }
-
-        // Unique procedural primitives mapping detailed features
-        function buildCharacterGeometry() {
-            polygons = [];
-
-            // Torso/Shirt sections
-            addCuboid(new Vec3(0, 0.6, 0), new Vec3(1.3, 1.2, 0.7), Palette.shirt, joints.chest);
-            addCuboid(new Vec3(0, 0.5, 0), new Vec3(1.2, 1.1, 0.65), Palette.shirt, joints.spine);
-            addCuboid(new Vec3(0, 0.1, 0), new Vec3(1.25, 0.4, 0.68), Palette.pants, joints.pelvis); // Belt line area
-
-            // Detailed Facial Architecture & Head Profile
-            addCuboid(new Vec3(0, 0.3, 0), new Vec3(0.65, 0.75, 0.62), Palette.skin, joints.head); // Main Face
-            addCuboid(new Vec3(0, 0.62, 0.05), new Vec3(0.68, 0.18, 0.66), Palette.hair, joints.head); // Top Textured Hair
-            addCuboid(new Vec3(0, 0.45, -0.32), new Vec3(0.66, 0.2, 0.05), Palette.hair, joints.head); // Distinct Front Hairline
-            
-            // Sharp South Asian Jawline / Chin definitions
-            addCuboid(new Vec3(0, 0.02, 0.05), new Vec3(0.55, 0.15, 0.5), Palette.skinShadow, joints.head);
-            addCuboid(new Vec3(0, 0.22, 0.32), new Vec3(0.12, 0.16, 0.12), Palette.skin, joints.head); // Nose Structure
-            addCuboid(new Vec3(0, 0.08, 0.31), new Vec3(0.2, 0.04, 0.04), Palette.hair, joints.head); // Mustache Profile
-
-            // Glassmorphic thin frame glasses feature
-            addCuboid(new Vec3(0, 0.32, 0.32), new Vec3(0.55, 0.16, 0.04), Palette.glassesFrame, joints.head);
-            addCuboid(new Vec3(-0.16, 0.32, 0.33), new Vec3(0.18, 0.12, 0.01), Palette.glasses, joints.head);
-            addCuboid(new Vec3(0.16, 0.32, 0.33), new Vec3(0.18, 0.12, 0.01), Palette.glasses, joints.head);
-
-            // Neck
-            addCuboid(new Vec3(0, 0, 0), new Vec3(0.35, 0.5, 0.35), Palette.skin, joints.neck);
-
-            // Arms (Olive shirt upper sleeves, skin lower arms)
-            addCuboid(new Vec3(0, -0.4, 0), new Vec3(0.38, 0.9, 0.38), Palette.shirt, joints.l_shoulder);
-            addCuboid(new Vec3(0, -0.4, 0), new Vec3(0.38, 0.9, 0.38), Palette.shirt, joints.r_shoulder);
-            addCuboid(new Vec3(0, -0.3, 0), new Vec3(0.32, 0.8, 0.32), Palette.skin, joints.l_elbow);
-            addCuboid(new Vec3(0, -0.3, 0), new Vec3(0.32, 0.8, 0.32), Palette.skin, joints.r_elbow);
-            
-            // Hands
-            addCuboid(new Vec3(0, -0.1, 0), new Vec3(0.25, 0.3, 0.25), Palette.skin, joints.l_hand);
-            addCuboid(new Vec3(0, -0.1, 0), new Vec3(0.25, 0.3, 0.25), Palette.skin, joints.r_hand);
-
-            // Tapered Cargo Legs & Pockets
-            addCuboid(new Vec3(0, -0.6, 0), new Vec3(0.46, 1.3, 0.46), Palette.pants, joints.l_hip);
-            addCuboid(new Vec3(0, -0.6, 0), new Vec3(0.46, 1.3, 0.46), Palette.pants, joints.r_hip);
-            // Outer Cargo pockets
-            addCuboid(new Vec3(-0.25, -0.6, 0), new Vec3(0.08, 0.35, 0.3), Palette.pantsDark, joints.l_hip);
-            addCuboid(new Vec3(0.25, -0.6, 0), new Vec3(0.08, 0.35, 0.3), Palette.pantsDark, joints.r_hip);
-
-            addCuboid(new Vec3(0, -0.6, 0), new Vec3(0.4, 1.2, 0.4), Palette.pants, joints.l_knee);
-            addCuboid(new Vec3(0, -0.6, 0), new Vec3(0.4, 1.2, 0.4), Palette.pants, joints.r_knee);
-
-            // Leather Boots
-            addCuboid(new Vec3(0, -0.2, 0.1), new Vec3(0.42, 0.5, 0.6), Palette.boots, joints.l_ankle);
-            addCuboid(new Vec3(0, -0.2, 0.1), new Vec3(0.42, 0.5, 0.6), Palette.boots, joints.r_ankle);
-
-            // Canvas/Leather Utility Backpack (Reference image 1/2 feature asset)
-            addCuboid(new Vec3(0, 0.5, -0.48), new Vec3(0.9, 1.1, 0.35), Palette.backpack, joints.chest);
-            addCuboid(new Vec3(-0.4, 0.5, -0.1), new Vec3(0.12, 0.9, 0.4), Palette.boots, joints.chest); // Straps
-            addCuboid(new Vec3(0.4, 0.5, -0.1), new Vec3(0.12, 0.9, 0.4), Palette.boots, joints.chest);
-        }
-
-        // Animation Engine Matrix State Machine
-        function animate() {
-            animTime += 0.04;
-
-            // Reset matrix states safely
-            for (let k in joints) {
-                joints[k].rot = new Vec3(0, 0, 0);
-                joints[k].offset.y = joints[k].offset.y; // Maintain basic configuration lengths
-            }
-            joints.root.pos = new Vec3(0, -0.5, 0);
-
-            switch (currentAnimation) {
-                case 'Idle':
-                    // Subtle organic breathing cycle shifts
-                    let breathe = Math.sin(animTime * 1.5) * 0.03;
-                    joints.chest.rot.x = breathe;
-                    joints.spine.rot.x = breathe * 0.5;
-                    joints.l_shoulder.rot.x = Math.sin(animTime * 0.8) * 0.05;
-                    joints.r_shoulder.rot.x = -Math.sin(animTime * 0.8) * 0.05;
-                    joints.head.rot.y = Math.sin(animTime * 0.4) * 0.08;
-                    break;
-
-                case 'Running':
-                    let runCycle = animTime * 3.5;
-                    // Primary alternating leg hip flexions
-                    joints.l_hip.rot.x = Math.sin(runCycle) * 0.6;
-                    joints.l_knee.rot.x = (Math.cos(runCycle) * 0.5) - 0.5; // Single direction hinge bend
-                    joints.r_hip.rot.x = -Math.sin(runCycle) * 0.6;
-                    joints.r_knee.rot.x = (-Math.cos(runCycle) * 0.5) - 0.5;
-
-                    // Opposing arm swings matching stride cadence
-                    joints.l_shoulder.rot.x = -Math.sin(runCycle) * 0.7;
-                    joints.l_shoulder.rot.z = -0.1;
-                    joints.l_elbow.rot.x = -0.6 + Math.sin(runCycle) * 0.3;
-                    
-                    joints.r_shoulder.rot.x = Math.sin(runCycle) * 0.7;
-                    joints.r_shoulder.rot.z = 0.1;
-                    joints.r_elbow.rot.x = -0.6 - Math.sin(runCycle) * 0.3;
-
-                    // Center of mass bobbing logic
-                    joints.root.pos.y = -0.5 + Math.abs(Math.sin(runCycle * 2)) * 0.18;
-                    joints.chest.rot.y = Math.sin(runCycle) * 0.15;
-                    break;
-
-                case 'Saying Hi':
-                    // Natural stance with right arm up waving tracking camera space
-                    joints.r_shoulder.rot.z = 2.4 + Math.sin(animTime * 4) * 0.15;
-                    joints.r_shoulder.rot.x = 0.2;
-                    joints.r_elbow.rot.z = 0.4;
-                    
-                    // Left side dampening to idle
-                    joints.l_shoulder.rot.x = Math.sin(animTime * 0.5) * 0.05;
-                    joints.chest.rot.x = Math.sin(animTime * 1.2) * 0.02;
-                    break;
-
-                case 'Love Sign':
-                    // Bringing hands together dynamically tracking torso center
-                    joints.l_shoulder.rot.z = 0.6;
-                    joints.l_shoulder.rot.x = 0.5;
-                    joints.l_elbow.rot.z = 0.9;
-                    joints.l_elbow.rot.x = -0.4;
-
-                    joints.r_shoulder.rot.z = -0.6;
-                    joints.r_shoulder.rot.x = 0.5;
-                    joints.r_elbow.rot.z = -0.9;
-                    joints.r_elbow.rot.x = -0.4;
-
-                    // Subtle chest expansion/pulsing accent
-                    let pulse = Math.sin(animTime * 2.5) * 0.02;
-                    joints.chest.rot.x = pulse;
-                    break;
-            }
-
-            // Apply matrix system changes
-            updateSkeletalTransforms();
-        }
-
-        // Project and Render Stage
-        function render() {
-            ctx.clearRect(0, 0, width, height);
-
-            // Interpolate tracking inputs for smooth camera transitions
-            cameraAngleX += (targetAngleX - cameraAngleX) * 0.12;
-            cameraAngleY += (targetAngleY - cameraAngleY) * 0.12;
-
-            let projectedPolys = [];
-
-            // Project each face geometry element
-            polygons.forEach(poly => {
-                // Resolve vertex pipeline coordinates via tracking bone positions
-                let worldVertices = poly.localVertices.map(v => {
-                    // Local orientation relative to base hierarchy
-                    let vr = rotateZ(v, poly.joint.rot.z);
-                    vr = rotateX(vr, poly.joint.rot.x);
-                    vr = rotateY(vr, poly.joint.rot.y);
-                    // Translate outward to true skeletal joint space
-                    return vr.add(poly.joint.pos);
-                });
-
-                // Calculate global scene surface normal
-                let v0 = worldVertices[0], v1 = worldVertices[1], v2 = worldVertices[2];
-                let cbX = v2.x - v1.x, cbY = v2.y - v1.y, cbZ = v2.z - v1.z;
-                let abX = v0.x - v1.x, abY = v0.y - v1.y, abZ = v0.z - v1.z;
-                // Cross Product
-                let nx = cbY * abZ - cbZ * abY;
-                let ny = cbZ * abX - cbX * abZ;
-                let nz = cbX * abY - cbY * abX;
-                let len = Math.sqrt(nx*nx + ny*ny + nz*nz);
-                let normal = new Vec3(nx/len, ny/len, nz/len);
-
-                // Apply Camera orbit matrices
-                let camVertices = worldVertices.map(v => {
-                    let r = rotateY(v, cameraAngleX);
-                    return rotateX(r, cameraAngleY);
-                });
-
-                // Compute average depth Z index for painter's sort algorithm
-                let avgZ = 0;
-                camVertices.forEach(v => avgZ += v.z);
-                avgZ /= camVertices.length;
-
-                // Simple flat directional light vector from top-right-front camera profile
-                let lightDir = new Vec3(0.5, 0.7, 0.5);
-                let dot = normal.x * lightDir.x + normal.y * lightDir.y + normal.z * lightDir.z;
-                let intensity = Math.max(0.4, Math.min(1.0, (dot + 1) / 2));
-
-                projectedPolys.push({
-                    vertices: camVertices,
-                    depth: avgZ,
-                    color: poly.color,
-                    intensity: intensity
-                });
-            });
-
-            // Sorting engine step (Painter's Algorithm to solve occlusion depth map)
-            projectedPolys.sort((a, b) => b.depth - a.depth);
-
-            // Rasterization pipeline loop
-            projectedPolys.forEach(p => {
-                ctx.beginPath();
-                p.vertices.forEach((v, i) => {
-                    // Perspective projection formulas mapping screen coordinates
-                    let distance = 8;
-                    let scale = zoom * (distance / (distance + v.z));
-                    let screenX = width / 2 + v.x * scale * 40;
-                    let screenY = height / 2 - v.y * scale * 40; // Flip Y for traditional visual space
-
-                    if (i === 0) ctx.moveTo(screenX, screenY);
-                    else ctx.lineTo(screenX, screenY);
-                });
-                ctx.closePath();
-
-                // Mix shading with base palette
-                ctx.fillStyle = shadeColor(p.color, p.intensity);
-                ctx.fill();
-                
-                // Fine outline stroke to resolve vector aesthetic wire profiles perfectly
-                ctx.strokeStyle = rgbaBlend(p.color, 0.15);
-                ctx.lineWidth = 0.5;
-                ctx.stroke();
-            });
-        }
-
-        // Color manipulation utilities for native procedural rendering
-        function shadeColor(color, percent) {
-            if (color.startsWith('rgba')) return color; // Skip shading transparent panes
-            let f = parseInt(color.slice(1), 16),
-                t = percent < 1 ? 0 : 255,
-                p = percent < 1 ? 1 - percent : percent - 1,
-                R = f >> 16, G = f >> 8 & 0x00FF, B = f & 0x0000FF;
-            return "#" + (0x1000000 + (Math.round((t - R) * p) + R) * 0x10000 + (Math.round((t - G) * p) + G) * 0x100 + (Math.round((t - B) * p) + B)).toString(16).slice(1);
-        }
-
-        function rgbaBlend(hex, alpha) {
-            if (hex.startsWith('rgba')) return hex;
-            let c = parseInt(hex.slice(1), 16);
-            let r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
-            return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-        }
-
-        // Master Frame Loop Execution
-        function frame() {
-            animate();
-            render();
-            requestAnimationFrame(frame);
-        }
-
-        // Initialize Scene data structures
-        buildCharacterGeometry();
-        frame();
-
-        // Interactive Camera Drag handlers
-        const container = document.getElementById('canvas-container');
-        
-        container.addEventListener('mousedown', (e) => {
+        // Mouse Drag events for rotation
+        window.addEventListener('mousedown', (e) => {
             isDragging = true;
             previousMousePosition = { x: e.clientX, y: e.clientY };
         });
 
         window.addEventListener('mousemove', (e) => {
             if (!isDragging) return;
-            let deltaX = e.clientX - previousMousePosition.x;
-            let deltaY = e.clientY - previousMousePosition.y;
+            const deltaX = e.clientX - previousMousePosition.x;
+            const deltaY = e.clientY - previousMousePosition.y;
 
-            targetAngleX += deltaX * 0.007;
-            targetAngleY = Math.max(-0.5, Math.min(0.5, targetAngleY + deltaY * 0.007)); // Clamp pitch
+            cameraYaw += deltaX * 0.007;
+            cameraPitch = Math.max(-0.5, Math.min(0.5, cameraPitch + deltaY * 0.007));
 
             previousMousePosition = { x: e.clientX, y: e.clientY };
         });
 
         window.addEventListener('mouseup', () => isDragging = false);
 
-        // Touch support for mobile UI mechanics
-        container.addEventListener('touchstart', (e) => {
-            isDragging = true;
-            previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-        });
-
-        window.addEventListener('touchmove', (e) => {
-            if (!isDragging) return;
-            let deltaX = e.touches[0].clientX - previousMousePosition.x;
-            let deltaY = e.touches[0].clientY - previousMousePosition.y;
-
-            targetAngleX += deltaX * 0.007;
-            targetAngleY = Math.max(-0.5, Math.min(0.5, targetAngleY + deltaY * 0.007));
-
-            previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-        });
-
-        window.addEventListener('touchend', () => isDragging = false);
-
-        // UI button interaction mechanics
-        function setAnimation(type) {
-            currentAnimation = type;
+        // UI trigger
+        function setAnimation(animName, btnElement) {
+            currentAnimation = animName;
             document.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
-            event.target.classList.add('active');
+            btnElement.classList.add('active');
         }
+
+        // Color Palette definitions matching the image persona
+        const Palette = {
+            skin: '#dfb195',
+            hair: '#1a1a1a',
+            shirt: '#606c4e',   // Olive green utility shirt
+            pants: '#4a3728',   // Dark brown cargo/canvas pants
+            belt: '#5c2c16',    // Dark leather belt
+            boots: '#66462c',   // Brown leather boots
+            glasses: '#333333',
+            backpack: '#556046' // Matching canvas green backpack
+        };
+
+        // 3D Matrix/Vector Math utilities
+        function project(x, y, z, width, height) {
+            // Apply Camera Rotation
+            // Yaw (Y-axis)
+            let cosY = Math.cos(cameraYaw), sinY = Math.sin(cameraYaw);
+            let x1 = x * cosY - z * sinY;
+            let z1 = x * sinY + z * cosY;
+
+            // Pitch (X-axis)
+            let cosX = Math.cos(cameraPitch), sinX = Math.sin(cameraPitch);
+            let y2 = y * cosX - z1 * sinX;
+            let z2 = y * sinX + z1 * cosX;
+
+            // Perspective Projection Setup
+            const distance = 400;
+            const fov = 350;
+            const scale = fov / (distance + z2);
+            
+            return {
+                x: (width / 2) + x1 * scale,
+                y: (height / 2) - y2 * scale, // invert Y for screen space
+                depth: z2
+            };
+        }
+
+        // Procedural basic shapes generators
+        function createCube(w, h, d, color) {
+            const hw = w/2, hh = h/2, hd = d/2;
+            return {
+                vertices: [
+                    {x: -hw, y: -hh, z: -hd}, {x: hw, y: -hh, z: -hd},
+                    {x: hw, y: hh, z: -hd}, {x: -hw, y: hh, z: -hd},
+                    {x: -hw, y: -hh, z: hd}, {x: hw, y: -hh, z: hd},
+                    {x: hw, y: hh, z: hd}, {x: -hw, y: hh, z: hd}
+                ],
+                faces: [
+                    [0, 1, 2, 3], [5, 4, 7, 6], [4, 0, 3, 7],
+                    [1, 5, 6, 2], [4, 5, 1, 0], [3, 2, 6, 7]
+                ],
+                color: color
+            };
+        }
+
+        // Render loop
+        function draw() {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            ctx.clearRect(0, 0, w, h);
+
+            // Draw a subtle ground shadow
+            const ground = project(0, -110, 0, w, h);
+            ctx.beginPath();
+            ctx.ellipse(ground.x, ground.y, 45 * (350/(400)), 15 * (350/(400)), 0, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+            ctx.fill();
+
+            animTime += 0.05;
+            let renderQueue = [];
+
+            // Animation transforms variables
+            let rArmRot = 0, lArmRot = 0, rLegRot = 0, lLegRot = 0;
+            let rArmRotZ = 0, lArmRotZ = 0;
+            let bodyYOff = 0, bodyPitch = 0, waveRot = 0;
+            let heartProgress = 0;
+
+            switch(currentAnimation) {
+                case 'Idle':
+                    bodyYOff = Math.sin(animTime * 2) * 1.5;
+                    rArmRot = Math.sin(animTime) * 0.05;
+                    lArmRot = -Math.sin(animTime) * 0.05;
+                    break;
+                case 'Running':
+                    bodyYOff = Math.abs(Math.sin(animTime * 4)) * 3 - 2;
+                    bodyPitch = 0.1;
+                    rArmRot = Math.sin(animTime * 4) * 0.6;
+                    lArmRot = -Math.sin(animTime * 4) * 0.6;
+                    rLegRot = -Math.sin(animTime * 4) * 0.5;
+                    lLegRot = Math.sin(animTime * 4) * 0.5;
+                    break;
+                case 'Saying Hi':
+                    bodyYOff = Math.sin(animTime * 1.5) * 1;
+                    waveRot = Math.sin(animTime * 5) * 0.3 - 0.5;
+                    rArmRotZ = -2.2; 
+                    lArmRot = 0.1;
+                    break;
+                case 'Love Sign':
+                    // Move both hands to chest center point
+                    rArmRotZ = -1.1;
+                    lArmRotZ = 1.1;
+                    rArmRot = -0.4;
+                    lArmRot = -0.4;
+                    break;
+            }
+
+            // High detailed procedural stack assembling the character hierarchy
+            // Structure Array Entry format: [OffsetX, OffsetY, OffsetZ, PrimitiveObject, RotationAngles{x,y,z}]
+            const characterParts = [
+                // Pelvis / Hips
+                { x: 0, y: -10 + bodyYOff, z: 0, mesh: createCube(24, 12, 16, Palette.pants), rot: [bodyPitch, 0, 0] },
+                // Belt
+                { x: 0, y: -3 + bodyYOff, z: 0, mesh: createCube(24.5, 3, 16.5, Palette.belt), rot: [bodyPitch, 0, 0] },
+                // Torso / Green Shirt
+                { x: 0, y: 14 + bodyYOff, z: 0, mesh: createCube(26, 30, 17, Palette.shirt), rot: [bodyPitch, 0, 0] },
+                
+                // Head Structure
+                { x: 0, y: 38 + bodyYOff, z: 0, mesh: createCube(13, 16, 13, Palette.skin), rot: [bodyPitch*0.5, 0, 0] },
+                // Hair Top
+                { x: 0, y: 46 + bodyYOff, z: -0.5, mesh: createCube(13.6, 4, 13.6, Palette.hair), rot: [bodyPitch*0.5, 0, 0] },
+                // Sharp Jaw/Chin box
+                { x: 0, y: 31 + bodyYOff, z: 2, mesh: createCube(10, 4, 10, Palette.skin), rot: [bodyPitch*0.5, 0, 0] },
+                // Rectangular Glasses Rim
+                { x: 0, y: 39 + bodyYOff, z: 6.6, mesh: createCube(11, 3, 1, Palette.glasses), rot: [bodyPitch*0.5, 0, 0] },
+                
+                // Left Leg
+                { x: -7, y: -35 + bodyYOff, z: (lLegRot*15), mesh: createCube(9, 36, 10, Palette.pants), rot: [lLegRot, 0, 0] },
+                // Left Boot
+                { x: -7, y: -54 + bodyYOff, z: 2 + (lLegRot*15), mesh: createCube(9.5, 6, 14, Palette.boots), rot: [lLegRot, 0, 0] },
+                
+                // Right Leg
+                { x: 7, y: -35 + bodyYOff, z: (-lLegRot*15), mesh: createCube(9, 36, 10, Palette.pants), rot: [rLegRot, 0, 0] },
+                // Right Boot
+                { x: 7, y: -54 + bodyYOff, z: 2 + (-lLegRot*15), mesh: createCube(9.5, 6, 14, Palette.boots), rot: [rLegRot, 0, 0] },
+                
+                // Left Arm Upper
+                { x: -17, y: 22 + bodyYOff, z: 0, mesh: createCube(7, 18, 8, Palette.shirt), rot: [lArmRot, 0, lArmRotZ] },
+                // Left Arm Lower (Forearm & Hand)
+                { x: -17 + (lArmRotZ*5), y: 7 + bodyYOff, z: (lArmRot*12), mesh: createCube(6, 16, 7, Palette.skin), rot: [lArmRot, 0, lArmRotZ * 1.2] },
+                
+                // Right Arm Upper
+                { x: 17, y: 22 + bodyYOff, z: 0, mesh: createCube(7, 18, 8, Palette.shirt), rot: [rArmRot, 0 + waveRot, rArmRotZ] },
+                // Right Arm Lower
+                { x: 17 + (rArmRotZ*5), y: 7 + bodyYOff, z: (rArmRot*12), mesh: createCube(6, 16, 7, Palette.skin), rot: [rArmRot + waveRot, 0, rArmRotZ * 1.2] },
+
+                // Backpack Canvas Main Block
+                { x: 0, y: 15 + bodyYOff, z: -11, mesh: createCube(20, 24, 7, Palette.backpack), rot: [bodyPitch, 0, 0] },
+                // Backpack Pocket
+                { x: 0, y: 8 + bodyYOff, z: -15, mesh: createCube(16, 10, 3, Palette.backpack), rot: [bodyPitch, 0, 0] }
+            ];
+
+            // Process geometry, translate vertices, calculate face depths for sorted painter's algorithm
+            characterParts.forEach(part => {
+                const mesh = part.mesh;
+                const mCosX = Math.cos(part.rot[0]), mSinX = Math.sin(part.rot[0]);
+                const mCosY = Math.cos(part.rot[1]), mSinY = Math.sin(part.rot[1]);
+                const mCosZ = Math.cos(part.rot[2]), mSinZ = Math.sin(part.rot[2]);
+
+                // Project each vertex component
+                let transformedVertices = mesh.vertices.map(v => {
+                    // Internal Mesh Rotation local execution
+                    // Z-Axis
+                    let x1 = v.x * mCosZ - v.y * mSinZ;
+                    let y1 = v.x * mSinZ + v.y * mCosZ;
+                    // X-Axis
+                    let y2 = y1 * mCosX - v.z * mSinX;
+                    let z2 = y1 * mSinX + v.z * mCosX;
+                    // Y-Axis
+                    let x3 = x1 * mCosY + z2 * mSinY;
+                    let z3 = -x1 * mSinY + z2 * mCosY;
+
+                    // World Offset Placement
+                    return {
+                        x: x3 + part.x,
+                        y: y2 + part.y,
+                        z: z3 + part.z
+                    };
+                });
+
+                // Generate spatial polygonal flat faces projection metrics
+                mesh.faces.forEach((faceIdxs) => {
+                    const pts = faceIdxs.map(idx => transformedVertices[idx]);
+                    
+                    // Compute average depth value to safely execute Painters Sort algorithm Z-sorting
+                    const avgDepth = (pts[0].z + pts[1].z + pts[2].z + pts[3].z) / 4;
+                    
+                    // Convert standard spatial system coordinates straight to screen mapping coordinates
+                    const scrPoints = pts.map(p => project(p.x, p.y, p.z, w, h));
+
+                    // Basic flat directional shading normal calculation simulation
+                    // Light coming from top-front-right slightly
+                    let lightNormal = 1.0;
+                    if(faceIdxs === mesh.faces[0]) lightNormal = 0.85; // front
+                    if(faceIdxs === mesh.faces[1]) lightNormal = 0.65; // back
+                    if(faceIdxs === mesh.faces[4]) lightNormal = 1.1;  // top
+                    if(faceIdxs === mesh.faces[5]) lightNormal = 0.5;  // bottom
+
+                    renderQueue.push({
+                        points: scrPoints,
+                        depth: avgDepth,
+                        color: mesh.color,
+                        light: lightNormal
+                    });
+                });
+            });
+
+            // Sort rendering objects based on distance layer depths from back to front
+            renderQueue.sort((a, b) => b.depth - a.depth);
+
+            // Execute buffered rasterized render queue calls sequential iterations
+            renderQueue.forEach(poly => {
+                // Skips clip loops if structural coordinates fail projection limits checks completely
+                if (poly.points.some(p => isNaN(p.x) || isNaN(p.y))) return;
+
+                ctx.beginPath();
+                ctx.moveTo(poly.points[0].x, poly.points[0].y);
+                for(let i = 1; i < poly.points.length; i++) {
+                    ctx.lineTo(poly.points[i].x, poly.points[i].y);
+                }
+                ctx.closePath();
+
+                // Compute shading modifications adjustments safely over hexadecimal lines
+                ctx.fillStyle = adjustColorBrightness(poly.color, poly.light);
+                ctx.fill();
+                
+                // Subtle polygon border styling to reinforce volume crispness structure cleanly
+                ctx.strokeStyle = rgbaVariation(poly.color, 0.15);
+                ctx.lineWidth = 0.4;
+                ctx.stroke();
+            });
+
+            requestAnimationFrame(draw);
+        }
+
+        // Helper string handler parsing and tweaking basic hex codes to handle lighting modifications
+        function adjustColorBrightness(hex, percent) {
+            let R = parseInt(hex.substring(1,3),16);
+            let G = parseInt(hex.substring(3,5),16);
+            let B = parseInt(hex.substring(5,7),16);
+
+            R = Math.min(255, Math.max(0, parseInt(R * percent)));
+            G = Math.min(255, Math.max(0, parseInt(G * percent)));
+            B = Math.min(255, Math.max(0, parseInt(B * percent)));
+
+            return `rgb(${R}, ${G}, ${B})`;
+        }
+
+        function rgbaVariation(hex, alpha) {
+            let R = parseInt(hex.substring(1,3),16);
+            let G = parseInt(hex.substring(3,5),16);
+            let B = parseInt(hex.substring(5,7),16);
+            return `rgba(${R},${G},${B},${alpha})`;
+        }
+
+        // Fire rendering loop sequence initializer execution
+        draw();
     </script>
 </body>
 </html>
