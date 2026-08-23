@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>3D Cosmic Runner - Animated Character Edition</title>
+    <title>Relaxing Endless Country Stroll & Drive</title>
     <style>
         body {
             margin: 0;
             overflow: hidden;
-            background-color: #0d0d11;
+            background-color: #87ceeb;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             user-select: none;
         }
@@ -16,119 +16,49 @@
             position: absolute;
             top: 20px;
             left: 20px;
-            color: #fff;
-            text-shadow: 0 0 10px rgba(0, 255, 204, 0.5);
+            color: #ffffff;
+            text-shadow: 1px 1px 4px rgba(0, 0, 0, 0.8);
             pointer-events: none;
         }
-        #score { font-size: 28px; font-weight: bold; margin: 0; }
-        #multiplier { font-size: 18px; color: #ff00ff; font-weight: bold; }
-        #shield-status { font-size: 16px; color: #00ccff; display: none; font-weight: bold; }
-        #instructions { font-size: 14px; opacity: 0.8; margin-top: 8px; }
-        #game-over {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            color: #fff;
-            text-align: center;
-            display: none;
-            background: rgba(13, 13, 17, 0.9);
-            padding: 30px 50px;
-            border-radius: 12px;
-            border: 1px solid #ff4444;
-            box-shadow: 0 0 25px rgba(255, 68, 68, 0.5);
-        }
-        #game-over h1 { margin: 0 0 10px; font-size: 40px; color: #ff4444; }
-        #game-over p { font-size: 18px; margin: 0; }
+        #distance { font-size: 26px; font-weight: bold; margin: 0; }
+        #mode { font-size: 18px; color: #ffeb3b; font-weight: bold; margin-top: 4px; }
+        #instructions { font-size: 14px; opacity: 0.9; margin-top: 6px; }
     </style>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
 
     <div id="ui">
-        <div id="score">SCORE: 0</div>
-        <div id="multiplier">1x MULTIPLIER</div>
-        <div id="shield-status">🛡️ SHIELD ACTIVE</div>
-        <div id="instructions">[A / D] Steer | [SPACE] Jump | [R] Restart</div>
-    </div>
-
-    <div id="game-over">
-        <h1>GAME OVER</h1>
-        <p id="final-score">Final Score: 0</p>
-        <p style="margin-top: 15px; font-size: 14px; color: #aaa;">Press <b>R</b> to Restart</p>
+        <div id="distance">DISTANCE: 0 m</div>
+        <div id="mode">MODE: WALKING</div>
+        <div id="instructions">[A / D] Steer | [W / S] Speed Control | [C] Toggle Car/Human | [SPACE] Jump (Human)</div>
     </div>
 
     <script>
-        // --- Web Audio API Engine ---
-        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-
-        function playSound(type) {
-            if (audioCtx.state === 'suspended') audioCtx.resume();
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-            osc.connect(gain);
-            gain.connect(audioCtx.destination);
-            const now = audioCtx.currentTime;
-
-            if (type === 'collect') {
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(523.25, now);
-                osc.frequency.exponentialRampToValueAtTime(1046.50, now + 0.15);
-                gain.gain.setValueAtTime(0.2, now);
-                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
-                osc.start(now); osc.stop(now + 0.15);
-            } else if (type === 'powerup') {
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(300, now);
-                osc.frequency.linearRampToValueAtTime(800, now + 0.3);
-                gain.gain.setValueAtTime(0.25, now);
-                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
-                osc.start(now); osc.stop(now + 0.3);
-            } else if (type === 'jump') {
-                osc.type = 'square';
-                osc.frequency.setValueAtTime(150, now);
-                osc.frequency.exponentialRampToValueAtTime(400, now + 0.12);
-                gain.gain.setValueAtTime(0.15, now);
-                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
-                osc.start(now); osc.stop(now + 0.12);
-            } else if (type === 'hit') {
-                osc.type = 'sawtooth';
-                osc.frequency.setValueAtTime(120, now);
-                osc.frequency.exponentialRampToValueAtTime(30, now + 0.4);
-                gain.gain.setValueAtTime(0.3, now);
-                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
-                osc.start(now); osc.stop(now + 0.4);
-            }
-        }
-
-        // --- Game Constants & Variables ---
-        const SCENE_DEPTH = 100;
-        const LANE_LIMIT = 6;
-        const GRAVITY = 0.015;
-        
+        // --- Game Setup ---
+        const ROAD_WIDTH = 10;
+        const SCENE_DEPTH = 200;
         let scene, camera, renderer;
-        let playerGroup, characterLimbs = {}, playerShieldMesh;
-        let collectibles = [], obstacles = [], powerups = [], particles = [];
-        let score = 0, speed = 0.65, isGameOver = false;
         
-        // Physics & Animation States
-        let playerVelocityY = 0;
-        let isGrounded = true;
+        let playerGroup, humanMeshGroup, carMeshGroup, wheels = [];
+        let humanLimbs = {};
+        let trees = [], roadLines = [];
+        let distance = 0, speed = 0.25;
+        let playerVelocityY = 0, isGrounded = true;
         let animTimer = 0;
-        let hasShield = false;
-        let shieldTimer = null;
-        let scoreMultiplier = 1;
-        let multiplierTimer = null;
+        let isDriving = false;
 
-        let keys = { left: false, right: false };
+        let keys = { left: false, right: false, forward: false, backward: false };
 
         function init() {
+            // Scene Setup
             scene = new THREE.Scene();
-            scene.fog = new THREE.FogExp2(0x0d0d11, 0.018);
+            scene.background = new THREE.Color(0x87ceeb);
+            scene.fog = new THREE.FogExp2(0xa0d8ef, 0.008);
 
             camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
-            camera.position.set(0, 4, 8);
-            camera.rotation.x = -0.28;
+            camera.position.set(0, 3.2, 7);
+            camera.rotation.x = -0.15;
 
             renderer = new THREE.WebGLRenderer({ antialias: true });
             renderer.setSize(window.innerWidth, window.innerHeight);
@@ -136,31 +66,29 @@
             renderer.shadowMap.enabled = true;
             document.body.appendChild(renderer.domElement);
 
-            // Lighting
-            scene.add(new THREE.AmbientLight(0xffffff, 0.4));
-            const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
-            dirLight.position.set(5, 15, 5);
-            dirLight.castShadow = true;
-            scene.add(dirLight);
+            // Sunlight & Ambient Lighting
+            scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+            const sunLight = new THREE.DirectionalLight(0xfffaed, 0.8);
+            sunLight.position.set(30, 50, -20);
+            sunLight.castShadow = true;
+            scene.add(sunLight);
 
-            // Create Character Mesh & Rig
-            build3DCharacter();
+            // Build Player Holder Group
+            playerGroup = new THREE.Group();
+            scene.add(playerGroup);
 
-            // Track & Floor Grid
-            const floorGeo = new THREE.PlaneGeometry(LANE_LIMIT * 2 + 2, SCENE_DEPTH * 2);
-            const floorMat = new THREE.MeshStandardMaterial({ color: 0x12121a, roughness: 0.8 });
-            const floor = new THREE.Mesh(floorGeo, floorMat);
-            floor.rotation.x = -Math.PI / 2;
-            floor.position.z = -SCENE_DEPTH / 2;
-            floor.receiveShadow = true;
-            scene.add(floor);
+            // Construct both character models
+            createHumanCharacter();
+            createLowPolyCar();
 
-            const grid = new THREE.GridHelper(LANE_LIMIT * 2 + 2, 20, 0x00ffcc, 0x222233);
-            grid.position.set(0, 0.01, -SCENE_DEPTH / 2);
-            grid.scale.z = SCENE_DEPTH / 10;
-            scene.add(grid);
+            // Set Initial Mode (Walking)
+            carMeshGroup.visible = false;
+            humanMeshGroup.visible = true;
 
-            // Listeners
+            // Environment
+            createEnvironment();
+
+            // Event Listeners
             window.addEventListener('resize', onWindowResize);
             window.addEventListener('keydown', (e) => handleInput(e, true));
             window.addEventListener('keyup', (e) => handleInput(e, false));
@@ -168,285 +96,279 @@
             animate();
         }
 
-        // --- Build 3D Blocky Character Hierarchy ---
-        function build3DCharacter() {
-            playerGroup = new THREE.Group();
+        // --- Create Human Figure ---
+        function createHumanCharacter() {
+            humanMeshGroup = new THREE.Group();
 
-            const bodyMat = new THREE.MeshStandardMaterial({ color: 0x00ffcc, roughness: 0.3 });
-            const suitMat = new THREE.MeshStandardMaterial({ color: 0x112233, roughness: 0.5 });
-            const visorMat = new THREE.MeshStandardMaterial({ color: 0xff00ff, roughness: 0.1, emissive: 0x440044 });
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xe0ac69, roughness: 0.6 });
+            const shirtMat = new THREE.MeshStandardMaterial({ color: 0x3366cc, roughness: 0.7 });
+            const pantsMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.8 });
 
             // Torso
-            const torsoGeo = new THREE.BoxGeometry(0.8, 1.0, 0.5);
-            const torso = new THREE.Mesh(torsoGeo, bodyMat);
-            torso.position.y = 1.0;
+            const torsoGeo = new THREE.BoxGeometry(0.5, 0.8, 0.28);
+            const torso = new THREE.Mesh(torsoGeo, shirtMat);
+            torso.position.y = 1.3;
             torso.castShadow = true;
-            playerGroup.add(torso);
+            humanMeshGroup.add(torso);
 
-            // Head & Visor
-            const headGeo = new THREE.BoxGeometry(0.5, 0.5, 0.5);
-            const head = new THREE.Mesh(headGeo, bodyMat);
-            head.position.y = 0.85;
+            // Head
+            const headGeo = new THREE.SphereGeometry(0.2, 16, 16);
+            const head = new THREE.Mesh(headGeo, skinMat);
+            head.position.y = 0.6;
+            head.castShadow = true;
             torso.add(head);
 
-            const visorGeo = new THREE.BoxGeometry(0.4, 0.18, 0.1);
-            const visor = new THREE.Mesh(visorGeo, visorMat);
-            visor.position.set(0, 0.05, -0.25);
-            head.add(visor);
+            // Arms
+            const armGeo = new THREE.CylinderGeometry(0.07, 0.06, 0.75, 8);
+            armGeo.translate(0, -0.35, 0);
 
-            // Arms (Pivoted for Rotation)
-            const armGeo = new THREE.BoxGeometry(0.2, 0.8, 0.2);
-            armGeo.translate(0, -0.3, 0); // Pivot at top shoulder
-
-            const leftArm = new THREE.Mesh(armGeo, suitMat);
-            leftArm.position.set(0.52, 0.4, 0);
+            const leftArm = new THREE.Mesh(armGeo, skinMat);
+            leftArm.position.set(0.32, 0.35, 0);
             leftArm.castShadow = true;
             torso.add(leftArm);
 
-            const rightArm = new THREE.Mesh(armGeo, suitMat);
-            rightArm.position.set(-0.52, 0.4, 0);
+            const rightArm = new THREE.Mesh(armGeo, skinMat);
+            rightArm.position.set(-0.32, 0.35, 0);
             rightArm.castShadow = true;
             torso.add(rightArm);
 
-            // Legs (Pivoted for Rotation)
-            const legGeo = new THREE.BoxGeometry(0.25, 0.8, 0.25);
-            legGeo.translate(0, -0.35, 0); // Pivot at hip
+            // Legs
+            const legGeo = new THREE.CylinderGeometry(0.09, 0.07, 0.9, 8);
+            legGeo.translate(0, -0.45, 0);
 
-            const leftLeg = new THREE.Mesh(legGeo, suitMat);
-            leftLeg.position.set(0.22, -0.5, 0);
+            const leftLeg = new THREE.Mesh(legGeo, pantsMat);
+            leftLeg.position.set(0.15, -0.4, 0);
             leftLeg.castShadow = true;
             torso.add(leftLeg);
 
-            const rightLeg = new THREE.Mesh(legGeo, suitMat);
-            rightLeg.position.set(-0.22, -0.5, 0);
+            const rightLeg = new THREE.Mesh(legGeo, pantsMat);
+            rightLeg.position.set(-0.15, -0.4, 0);
             rightLeg.castShadow = true;
             torso.add(rightLeg);
 
-            // Shield Bubble
-            const shieldGeo = new THREE.SphereGeometry(1.2, 16, 16);
-            const shieldMat = new THREE.MeshBasicMaterial({ color: 0x00ccff, wireframe: true, transparent: true, opacity: 0.6 });
-            playerShieldMesh = new THREE.Mesh(shieldGeo, shieldMat);
-            playerShieldMesh.position.y = 0.6;
-            playerShieldMesh.visible = false;
-            playerGroup.add(playerShieldMesh);
+            humanMeshGroup.rotation.y = Math.PI;
+            playerGroup.add(humanMeshGroup);
 
-            playerGroup.rotation.y = Math.PI; // Face forward down track
-            scene.add(playerGroup);
+            humanLimbs = { torso, leftArm, rightArm, leftLeg, rightLeg };
+        }
 
-            characterLimbs = { torso, leftArm, rightArm, leftLeg, rightLeg };
+        // --- Create Low-Poly 3D Car ---
+        function createLowPolyCar() {
+            carMeshGroup = new THREE.Group();
+
+            const bodyMat = new THREE.MeshStandardMaterial({ color: 0xdd2222, roughness: 0.3 }); // Red sports body
+            const cabinMat = new THREE.MeshStandardMaterial({ color: 0x111122, roughness: 0.1 }); // Tinted glass
+            const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 });
+            const headlightMat = new THREE.MeshStandardMaterial({ color: 0xffffaa, emissive: 0xffffaa });
+
+            // Lower Car Body
+            const bodyGeo = new THREE.BoxGeometry(1.8, 0.6, 3.4);
+            const carBody = new THREE.Mesh(bodyGeo, bodyMat);
+            carBody.position.y = 0.5;
+            carBody.castShadow = true;
+            carMeshGroup.add(carBody);
+
+            // Cabin / Roof
+            const cabinGeo = new THREE.BoxGeometry(1.4, 0.5, 1.8);
+            const cabin = new THREE.Mesh(cabinGeo, cabinMat);
+            cabin.position.set(0, 0.95, -0.1);
+            cabin.castShadow = true;
+            carMeshGroup.add(cabin);
+
+            // Headlights
+            const lightGeo = new THREE.BoxGeometry(0.3, 0.15, 0.1);
+            const leftLight = new THREE.Mesh(lightGeo, headlightMat);
+            leftLight.position.set(-0.6, 0.55, -1.71);
+            const rightLight = new THREE.Mesh(lightGeo, headlightMat);
+            rightLight.position.set(0.6, 0.55, -1.71);
+            carMeshGroup.add(leftLight, rightLight);
+
+            // Wheels
+            const wheelGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.3, 12);
+            wheelGeo.rotateZ(Math.PI / 2);
+
+            const wheelPositions = [
+                [-0.95, 0.35, 1.0],  // Rear Left
+                [0.95, 0.35, 1.0],   // Rear Right
+                [-0.95, 0.35, -1.0], // Front Left
+                [0.95, 0.35, -1.0]   // Front Right
+            ];
+
+            wheelPositions.forEach(pos => {
+                const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+                wheel.position.set(...pos);
+                wheel.castShadow = true;
+                carMeshGroup.add(wheel);
+                wheels.push(wheel);
+            });
+
+            carMeshGroup.rotation.y = Math.PI; // Face forward down the road
+            playerGroup.add(carMeshGroup);
+        }
+
+        // --- Create Endless Road Environment ---
+        function createEnvironment() {
+            // Grass
+            const grassGeo = new THREE.PlaneGeometry(300, SCENE_DEPTH * 2);
+            const grassMat = new THREE.MeshStandardMaterial({ color: 0x4e8d3e, roughness: 0.9 });
+            const grass = new THREE.Mesh(grassGeo, grassMat);
+            grass.rotation.x = -Math.PI / 2;
+            grass.position.z = -SCENE_DEPTH / 2;
+            grass.receiveShadow = true;
+            scene.add(grass);
+
+            // Road
+            const roadGeo = new THREE.PlaneGeometry(ROAD_WIDTH, SCENE_DEPTH * 2);
+            const roadMat = new THREE.MeshStandardMaterial({ color: 0x333333, roughness: 0.8 });
+            const road = new THREE.Mesh(roadGeo, roadMat);
+            road.rotation.x = -Math.PI / 2;
+            road.position.set(0, 0.01, -SCENE_DEPTH / 2);
+            road.receiveShadow = true;
+            scene.add(road);
+
+            // Dashed Road Center Lines
+            const lineGeo = new THREE.PlaneGeometry(0.2, 3);
+            const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            for (let z = 10; z > -SCENE_DEPTH * 2; z -= 8) {
+                const line = new THREE.Mesh(lineGeo, lineMat);
+                line.rotation.x = -Math.PI / 2;
+                line.position.set(0, 0.02, z);
+                scene.add(line);
+                roadLines.push(line);
+            }
+
+            // Populate Initial Trees
+            for (let z = 10; z > -SCENE_DEPTH; z -= 10) {
+                spawnTreePair(z);
+            }
+        }
+
+        function spawnTreePair(zPos) {
+            const createTree = (x) => {
+                const treeGroup = new THREE.Group();
+                const trunk = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.3, 0.4, 2, 8),
+                    new THREE.MeshStandardMaterial({ color: 0x5a3d28, roughness: 0.9 })
+                );
+                trunk.position.y = 1;
+                trunk.castShadow = true;
+
+                const foliage = new THREE.Mesh(
+                    new THREE.ConeGeometry(2, 4.5, 8),
+                    new THREE.MeshStandardMaterial({ color: 0x2e6f3b, roughness: 0.8 })
+                );
+                foliage.position.y = 3.5;
+                foliage.castShadow = true;
+
+                treeGroup.add(trunk, foliage);
+                treeGroup.position.set(x, 0, zPos);
+                scene.add(treeGroup);
+                trees.push(treeGroup);
+            };
+
+            createTree(-(ROAD_WIDTH / 2 + 4 + Math.random() * 8));
+            createTree((ROAD_WIDTH / 2 + 4 + Math.random() * 8));
+        }
+
+        // --- Toggle Drive/Walk Mode ---
+        function toggleDriveMode() {
+            isDriving = !isDriving;
+            
+            if (isDriving) {
+                humanMeshGroup.visible = false;
+                carMeshGroup.visible = true;
+                speed = 0.6; // Slightly faster base drive speed
+                camera.position.set(0, 3.8, 8.5); // Pull camera back slightly for car view
+                document.getElementById('mode').innerText = 'MODE: DRIVING (CAR)';
+            } else {
+                carMeshGroup.visible = false;
+                humanMeshGroup.visible = true;
+                speed = 0.25; // Normal walking pace
+                camera.position.set(0, 3.2, 7);
+                document.getElementById('mode').innerText = 'MODE: WALKING';
+            }
         }
 
         // --- Controls ---
         function handleInput(e, isKeyDown) {
             if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = isKeyDown;
             if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = isKeyDown;
+            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') keys.forward = isKeyDown;
+            if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') keys.backward = isKeyDown;
             
-            if (isKeyDown && e.code === 'Space' && isGrounded && !isGameOver) {
-                playerVelocityY = 0.32;
+            if (isKeyDown && (e.key === 'c' || e.key === 'C')) {
+                toggleDriveMode();
+            }
+
+            if (isKeyDown && e.code === 'Space' && isGrounded && !isDriving) {
+                playerVelocityY = 0.22;
                 isGrounded = false;
-                playSound('jump');
-            }
-
-            if (isKeyDown && (e.key === 'r' || e.key === 'R') && isGameOver) {
-                restartGame();
             }
         }
 
-        // --- Spawning System ---
-        function spawnObjects() {
-            if (Math.random() < 0.06) {
-                const xPos = (Math.random() - 0.5) * (LANE_LIMIT * 1.8);
-                const rand = Math.random();
-
-                if (rand < 0.55) {
-                    // Obstacle (Red Pyramid)
-                    const geo = new THREE.ConeGeometry(0.6, 1.2, 4);
-                    const mat = new THREE.MeshStandardMaterial({ color: 0xff2244, roughness: 0.3 });
-                    const mesh = new THREE.Mesh(geo, mat);
-                    mesh.position.set(xPos, 0.6, -SCENE_DEPTH);
-                    mesh.castShadow = true;
-                    scene.add(mesh);
-                    obstacles.push(mesh);
-                } else if (rand < 0.88) {
-                    // Collectible (Green Cube)
-                    const geo = new THREE.BoxGeometry(0.5, 0.5, 0.5);
-                    const mat = new THREE.MeshStandardMaterial({ color: 0x00ff66, emissive: 0x003311 });
-                    const mesh = new THREE.Mesh(geo, mat);
-                    mesh.position.set(xPos, 0.6, -SCENE_DEPTH);
-                    mesh.castShadow = true;
-                    scene.add(mesh);
-                    collectibles.push(mesh);
-                } else {
-                    // Power-up
-                    const isShield = Math.random() < 0.5;
-                    const geo = isShield ? new THREE.IcosahedronGeometry(0.4) : new THREE.TorusGeometry(0.3, 0.1, 8, 16);
-                    const mat = new THREE.MeshStandardMaterial({ 
-                        color: isShield ? 0x00ccff : 0xff00ff, 
-                        emissive: isShield ? 0x0044aa : 0xaa00aa 
-                    });
-                    const mesh = new THREE.Mesh(geo, mat);
-                    mesh.position.set(xPos, 0.8, -SCENE_DEPTH);
-                    mesh.type = isShield ? 'shield' : 'multiplier';
-                    scene.add(mesh);
-                    powerups.push(mesh);
-                }
-            }
-        }
-
-        // --- Main Render & Game Loop ---
+        // --- Game Loop ---
         function animate() {
-            if (isGameOver) return;
             requestAnimationFrame(animate);
 
-            // Horizontal Controls
-            if (keys.left && playerGroup.position.x > -LANE_LIMIT) playerGroup.position.x -= 0.16;
-            if (keys.right && playerGroup.position.x < LANE_LIMIT) playerGroup.position.x += 0.16;
+            const maxSpeed = isDriving ? 1.2 : 0.5;
+            const minSpeed = isDriving ? 0.15 : 0.08;
 
-            // Jump Physics
-            playerGroup.position.y += playerVelocityY;
-            if (!isGrounded) {
-                playerVelocityY -= GRAVITY;
-                if (playerGroup.position.y <= 0) {
-                    playerGroup.position.y = 0;
-                    playerVelocityY = 0;
-                    isGrounded = true;
-                }
-            }
+            // Acceleration Controls
+            if (keys.forward && speed < maxSpeed) speed += 0.008;
+            if (keys.backward && speed > minSpeed) speed -= 0.008;
 
-            // Character Procedural Running/Jumping Animations
-            animTimer += speed * 0.25;
-            if (isGrounded) {
-                // Alternating limb swing cycle
-                characterLimbs.leftArm.rotation.x = Math.sin(animTimer) * 0.75;
-                characterLimbs.rightArm.rotation.x = -Math.sin(animTimer) * 0.75;
-                characterLimbs.leftLeg.rotation.x = -Math.sin(animTimer) * 0.75;
-                characterLimbs.rightLeg.rotation.x = Math.sin(animTimer) * 0.75;
-                characterLimbs.torso.position.y = 1.0 + Math.abs(Math.sin(animTimer * 2)) * 0.08; // Running bob
+            // Steering Movement
+            const edgeLimit = isDriving ? ROAD_WIDTH / 2 - 1.2 : ROAD_WIDTH / 2 - 0.5;
+            if (keys.left && playerGroup.position.x > -edgeLimit) playerGroup.position.x -= 0.09;
+            if (keys.right && playerGroup.position.x < edgeLimit) playerGroup.position.x += 0.09;
+
+            if (isDriving) {
+                // Wheel Rotation Animation
+                wheels.forEach(wheel => {
+                    wheel.rotation.x += speed * 0.5;
+                });
             } else {
-                // Jump pose
-                characterLimbs.leftArm.rotation.x = -1.2;
-                characterLimbs.rightArm.rotation.x = -1.2;
-                characterLimbs.leftLeg.rotation.x = 0.6;
-                characterLimbs.rightLeg.rotation.x = -0.6;
-            }
-
-            spawnObjects();
-
-            // Process Collectibles
-            for (let i = collectibles.length - 1; i >= 0; i--) {
-                let item = collectibles[i];
-                item.position.z += speed;
-                item.rotation.y += 0.05;
-
-                if (playerGroup.position.distanceTo(item.position) < 1.0) {
-                    scene.remove(item);
-                    collectibles.splice(i, 1);
-                    score += 10 * scoreMultiplier;
-                    speed += 0.003;
-                    playSound('collect');
-                    document.getElementById('score').innerText = `SCORE: ${score}`;
-                    continue;
-                }
-                if (item.position.z > 5) { scene.remove(item); collectibles.splice(i, 1); }
-            }
-
-            // Process Power-ups
-            for (let i = powerups.length - 1; i >= 0; i--) {
-                let pUp = powerups[i];
-                pUp.position.z += speed;
-                pUp.rotation.y += 0.04;
-
-                if (playerGroup.position.distanceTo(pUp.position) < 1.0) {
-                    playSound('powerup');
-                    if (pUp.type === 'shield') activateShield();
-                    else activateMultiplier();
-                    
-                    scene.remove(pUp);
-                    powerups.splice(i, 1);
-                    continue;
-                }
-                if (pUp.position.z > 5) { scene.remove(pUp); powerups.splice(i, 1); }
-            }
-
-            // Process Obstacles
-            for (let i = obstacles.length - 1; i >= 0; i--) {
-                let obs = obstacles[i];
-                obs.position.z += speed;
-                obs.rotation.y += 0.02;
-
-                if (playerGroup.position.distanceTo(obs.position) < 0.9) {
-                    if (hasShield) {
-                        playSound('hit');
-                        deactivateShield();
-                        scene.remove(obs);
-                        obstacles.splice(i, 1);
-                        continue;
-                    } else {
-                        playSound('hit');
-                        triggerGameOver();
-                        return;
+                // Jump Gravity for Walker
+                playerGroup.position.y += playerVelocityY;
+                if (!isGrounded) {
+                    playerVelocityY -= 0.012;
+                    if (playerGroup.position.y <= 0) {
+                        playerGroup.position.y = 0;
+                        playerVelocityY = 0;
+                        isGrounded = true;
                     }
                 }
-                if (obs.position.z > 5) { scene.remove(obs); obstacles.splice(i, 1); }
+
+                // Walking Animation Cycle
+                animTimer += speed * 0.4;
+                if (isGrounded) {
+                    humanLimbs.leftArm.rotation.x = Math.sin(animTimer) * 0.5;
+                    humanLimbs.rightArm.rotation.x = -Math.sin(animTimer) * 0.5;
+                    humanLimbs.leftLeg.rotation.x = -Math.sin(animTimer) * 0.5;
+                    humanLimbs.rightLeg.rotation.x = Math.sin(animTimer) * 0.5;
+                    humanLimbs.torso.position.y = 1.3 + Math.abs(Math.sin(animTimer * 2)) * 0.03;
+                }
             }
 
+            // Infinite Road Loop
+            roadLines.forEach(line => {
+                line.position.z += speed;
+                if (line.position.z > 10) line.position.z -= SCENE_DEPTH;
+            });
+
+            for (let i = trees.length - 1; i >= 0; i--) {
+                let tree = trees[i];
+                tree.position.z += speed;
+                if (tree.position.z > 10) {
+                    tree.position.z -= SCENE_DEPTH;
+                }
+            }
+
+            // Distance Tracking
+            distance += speed * 0.1;
+            document.getElementById('distance').innerText = `DISTANCE: ${Math.floor(distance)} m`;
+
             renderer.render(scene, camera);
-        }
-
-        // --- Power-up Handlers ---
-        function activateShield() {
-            hasShield = true;
-            playerShieldMesh.visible = true;
-            document.getElementById('shield-status').style.display = 'block';
-            clearTimeout(shieldTimer);
-            shieldTimer = setTimeout(deactivateShield, 7000);
-        }
-
-        function deactivateShield() {
-            hasShield = false;
-            playerShieldMesh.visible = false;
-            document.getElementById('shield-status').style.display = 'none';
-        }
-
-        function activateMultiplier() {
-            scoreMultiplier = 2;
-            const multUI = document.getElementById('multiplier');
-            multUI.innerText = '2x MULTIPLIER ACTIVE!';
-            multUI.style.color = '#00ffcc';
-            clearTimeout(multiplierTimer);
-            multiplierTimer = setTimeout(() => {
-                scoreMultiplier = 1;
-                multUI.innerText = '1x MULTIPLIER';
-                multUI.style.color = '#ff00ff';
-            }, 6000);
-        }
-
-        function triggerGameOver() {
-            isGameOver = true;
-            document.getElementById('final-score').innerText = `Final Score: ${score}`;
-            document.getElementById('game-over').style.display = 'block';
-        }
-
-        function restartGame() {
-            score = 0;
-            speed = 0.65;
-            isGameOver = false;
-            deactivateShield();
-            scoreMultiplier = 1;
-            
-            document.getElementById('score').innerText = `SCORE: 0`;
-            document.getElementById('multiplier').innerText = '1x MULTIPLIER';
-            document.getElementById('multiplier').style.color = '#ff00ff';
-            document.getElementById('game-over').style.display = 'none';
-
-            [...collectibles, ...obstacles, ...powerups].forEach(obj => scene.remove(obj));
-            collectibles = []; obstacles = []; powerups = [];
-            
-            playerGroup.position.set(0, 0, 0);
-            playerVelocityY = 0;
-            isGrounded = true;
-
-            animate();
         }
 
         function onWindowResize() {
